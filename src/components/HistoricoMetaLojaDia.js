@@ -146,16 +146,27 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
           {historico.map((item) => (
             <option key={item.dia} value={item.dia}>
               {String(item.dia).padStart(2, "0") + "/" + numeroMes}
-            {item.dadosCompletos ? "" : " · dados pendentes"}
+            {item.dadosCompletos ? "" : item.nivel === "Dados pendentes"
+              ? " · dados pendentes" : " · aguardando lançamento"}
             </option>
           ))}
         </select>
       </div>
       {auditoria?.totalPendencias > 0 && (
         <p className={styles.metaHistoricoAviso} role="status">
-          ⚠ {auditoria.totalPendencias} lançamentos pendentes em {auditoria.diasComPendencias} dias.
-          {" "}A curva foi interrompida a partir de {dataPrimeiraPendencia} para não apresentar
-          percentuais distorcidos. Complete os lançamentos para atualizar o histórico.
+          ⚠ {auditoria.totalPendencias} lançamentos realmente pendentes
+          {" "}em {auditoria.diasComPendencias} dias.
+          {" "}A curva está interrompida desde {dataPrimeiraPendencia} para evitar
+          percentuais distorcidos.
+        </p>
+      )}
+      {auditoria?.totalAguardando > 0 && (
+        <p className={styles.metaHistoricoAviso} role="status">
+          ⏳ {auditoria.totalAguardando} lançamentos ainda dentro do prazo
+          {auditoria.turnosEmAndamento > 0
+            ? ` (${auditoria.turnosEmAndamento} turnos ainda em andamento)` : ""}.
+          {" "}Serão registrados no turno seguinte; não são pendências.
+          {" "}O gráfico aguarda esses dados para continuar.
         </p>
       )}
       {temPontosConfiaveis ? (
@@ -219,7 +230,7 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
       </div>
       ) : (
         <p className={styles.metaHistoricoVazio}>
-          Nenhum ponto confiável para mostrar enquanto houver lançamentos pendentes.
+          Nenhum ponto completo disponível para mostrar a evolução.
         </p>
       )}
       <div className={styles.metaHistoricoLegenda}>
@@ -243,8 +254,10 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
         </div>
         {!selecionado.dadosCompletos && (
           <small>
-            Cálculo suspenso: faltam lançamentos deste dia ou de dias anteriores.
-            Os valores já registrados não representam o total definitivo.
+            {selecionado.nivel === "Dados pendentes"
+              ? "Cálculo suspenso: existem lançamentos atrasados deste dia ou de dias anteriores."
+              : "Cálculo aguardando turnos em andamento ou registros previstos para o turno seguinte."}
+            {" "}Os valores já registrados não representam o total definitivo.
           </small>
         )}
         {variacao === null && selecionado.dadosCompletos && (

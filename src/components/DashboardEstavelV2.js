@@ -349,6 +349,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
     });
     const auditoriaMetaLojaDia = auditarHistoricoMetaLojaDia({
       mes, lojas, metas, vendas, diaCorte,
+      agora, fimManha, fimNoite,
     });
     const historicoMetaLojaDia = gerarHistoricoMetaLojaDia({
       vendas, metaMensal: meta, quantidadeLojas: lojas.length,

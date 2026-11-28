@@ -1,15 +1,32 @@
 const PERIODOS_HISTORICO = ["manha", "noite"];
 
-// Um dia só está completo quando cada loja possui um registro para cada turno.
-// Lançamento explícito de R$ 0 é válido; ausência de registro não é venda zero.
+// O registro é feito no turno seguinte: a manhã é lançada à noite;
+// a noite, na manhã do dia seguinte. Só vira pendência após o FIM
+// do turno responsável pelo registro.
+function situacaoSemLancamento({ mes, dia, periodo, agora, fimManha, fimNoite }) {
+  const [ano, numeroMes] = mes.split("-").map(Number);
+  const fimPeriodo = periodo === "manha" ? fimManha : fimNoite;
+  const encerramentoTurno = new Date(ano, numeroMes - 1, dia, 0, fimPeriodo);
+  const prazoLancamento = periodo === "manha"
+    ? new Date(ano, numeroMes - 1, dia, 0, fimNoite)
+    : new Date(ano, numeroMes - 1, dia + 1, 0, fimManha);
+  if (agora < encerramentoTurno) return "emAndamento";
+  if (agora < prazoLancamento) return "aguardando";
+  return "pendente";
+}
+
+// Ausência de registro não equivale a venda zero. A auditoria separa
+// turnos em andamento, dentro do prazo e lançamentos realmente atrasados.
 export function auditarHistoricoMetaLojaDia({
   mes, lojas = [], metas = [], vendas = [], diaCorte = 0,
+  agora = new Date(), fimManha = 16 * 60, fimNoite = 22 * 60,
 }) {
   const esperados = lojas.flatMap((loja) =>
     PERIODOS_HISTORICO.map((periodo) => `${loja.id}|${periodo}`));
   const chavesEsperadas = new Set(esperados);
   const metasPreenchidas = new Set(metas
-    .filter((meta) => Number.isFinite(Number(meta.valor_meta)) && Number(meta.valor_meta) > 0)
+    .filter((meta) => meta.valor_meta !== null && meta.valor_meta !== undefined &&
+      Number.isFinite(Number(meta.valor_meta)) && Number(meta.valor_meta) > 0)
     .map((meta) => `${meta.loja_id}|${meta.periodo}`));
   const metasPendentes = esperados.filter((chave) => !metasPreenchidas.has(chave));
   const registrosPorDia = new Map();
@@ -28,17 +45,37 @@ export function auditarHistoricoMetaLojaDia({
   }
 
   const pendenciasPorDia = {};
+  const aguardandoPorDia = {};
   let totalPendencias = 0;
+  let totalAguardando = 0;
+  let turnosEmAndamento = 0;
   let diasComPendencias = 0;
+  let diasAguardando = 0;
   let primeiroDiaIncompleto = null;
   for (let dia = 1; dia <= diaCorte; dia += 1) {
     const presentes = registrosPorDia.get(dia) || new Set();
-    const faltantes = esperados.filter((chave) => !presentes.has(chave)).length;
-    pendenciasPorDia[dia] = faltantes;
-    totalPendencias += faltantes;
-    if (faltantes > 0) {
-      diasComPendencias += 1;
-      if (primeiroDiaIncompleto === null) primeiroDiaIncompleto = dia;
+    let pendentes = 0;
+    let aguardando = 0;
+    for (const chave of esperados) {
+      if (presentes.has(chave)) continue;
+      const periodo = chave.split("|")[1];
+      const situacao = situacaoSemLancamento({
+        mes, dia, periodo, agora, fimManha, fimNoite,
+      });
+      if (situacao === "pendente") pendentes += 1;
+      else {
+        aguardando += 1;
+        if (situacao === "emAndamento") turnosEmAndamento += 1;
+      }
+    }
+    pendenciasPorDia[dia] = pendentes;
+    aguardandoPorDia[dia] = aguardando;
+    totalPendencias += pendentes;
+    totalAguardando += aguardando;
+    if (pendentes > 0) diasComPendencias += 1;
+    if (aguardando > 0) diasAguardando += 1;
+    if (pendentes + aguardando > 0 && primeiroDiaIncompleto === null) {
+      primeiroDiaIncompleto = dia;
     }
   }
 
@@ -46,8 +83,12 @@ export function auditarHistoricoMetaLojaDia({
     metasEsperadas: esperados.length,
     metasPendentes,
     pendenciasPorDia,
+    aguardandoPorDia,
     totalPendencias,
+    totalAguardando,
+    turnosEmAndamento,
     diasComPendencias,
+    diasAguardando,
     primeiroDiaIncompleto,
   };
 }
@@ -90,6 +131,7 @@ export function gerarHistoricoMetaLojaDia({
   ];
 
   let acumulado = 0;
+  let existemPendenciasAtrasadas = false;
   const historico = [];
 
   for (let dia = 1; dia <= corte; dia += 1) {
@@ -99,6 +141,7 @@ export function gerarHistoricoMetaLojaDia({
       auditoria.metasPendentes.length === 0 &&
       (auditoria.primeiroDiaIncompleto === null || dia < auditoria.primeiroDiaIncompleto)
     );
+    existemPendenciasAtrasadas ||= (auditoria?.pendenciasPorDia[dia] || 0) > 0;
     const alvo = dadosCompletos
       ? niveis.find((nivel) => acumulado < nivel.valor) || null
       : null;
@@ -116,7 +159,9 @@ export function gerarHistoricoMetaLojaDia({
       ? Number(((necessario / fixa - 1) * 100).toFixed(1))
       : null;
     const anterior = historico.at(-1);
-    const nivel = !dadosCompletos ? "Dados pendentes" : (alvo?.nome || "Megameta conquistada");
+    const nivel = !dadosCompletos
+      ? (existemPendenciasAtrasadas ? "Dados pendentes" : "Aguardando lançamento")
+      : (alvo?.nome || "Megameta conquistada");
     const mudouNivel = Boolean(anterior && dadosCompletos && anterior.dadosCompletos && anterior.nivel !== nivel);
     const variacaoPp = anterior && dadosCompletos && anterior.dadosCompletos && !mudouNivel
       && anterior.desvioPercentual !== null && desvioPercentual !== null
@@ -131,6 +176,7 @@ export function gerarHistoricoMetaLojaDia({
       nivel,
       dadosCompletos,
       pendenciasNoDia: auditoria?.pendenciasPorDia[dia] || 0,
+      aguardandoNoDia: auditoria?.aguardandoPorDia[dia] || 0,
       concluida: dadosCompletos && !alvo,
       necessario,
       fixa,
