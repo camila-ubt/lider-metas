@@ -95,20 +95,26 @@ test("dia corrente incompleto não é confundido com venda zero", () => {
 
 
 test("às 18h27 três turnos da noite ainda estão em andamento, não pendentes", () => {
-  const vendas = [...registros(1), ...registros(2), ...registros(3, "1|noite")];
-  const vendasSemNoites = vendas.filter(
-    (venda) => !(venda.data === "2026-11-03" && venda.periodo === "noite"),
-  );
+  const lojas3 = [{ id: 1 }, { id: 2 }, { id: 3 }];
+  const metas3 = lojas3.flatMap((loja) => ["manha", "noite"].map((periodo) => ({
+    loja_id: loja.id, periodo, valor_meta: 2500,
+  })));
+  const vendas = [1, 2, 3].flatMap((dia) => metas3
+    .filter((meta) => dia !== 3 || meta.periodo !== "noite")
+    .map((meta) => ({
+      data: `${mes}-${String(dia).padStart(2, "0")}`,
+      loja_id: meta.loja_id, periodo: meta.periodo, valor_vendido: 100,
+    })));
   const auditoria = auditarHistoricoMetaLojaDia({
-    mes, lojas, metas, vendas: vendasSemNoites, diaCorte: 3,
+    mes, lojas: lojas3, metas: metas3, vendas, diaCorte: 3,
     agora: new Date(2026, 10, 3, 18, 27),
   });
   assert.equal(auditoria.totalPendencias, 0);
-  assert.equal(auditoria.totalAguardando, 2);
-  assert.equal(auditoria.turnosEmAndamento, 2);
+  assert.equal(auditoria.totalAguardando, 3);
+  assert.equal(auditoria.turnosEmAndamento, 3);
   assert.equal(auditoria.primeiroDiaIncompleto, 3);
   const historico = gerarHistoricoMetaLojaDia({
-    vendas: vendasSemNoites, metaMensal: 10000, quantidadeLojas: 2,
+    vendas, metaMensal: 15000, quantidadeLojas: 3,
     totalDias: 30, diaCorte: 3, auditoria, mesAtual: true,
     diasRestantesAtual: 28,
   });
