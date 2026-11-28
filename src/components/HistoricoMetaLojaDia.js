@@ -73,7 +73,7 @@ function PontoSelecionavel({ cx, cy, payload, diaSelecionado, selecionarDia }) {
   );
 }
 
-export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
+export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditoria = null }) {
   const [diaSelecionado, setDiaSelecionado] = useState(null);
   const numeroMes = mes.split("-")[1];
 
@@ -81,10 +81,26 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
     setDiaSelecionado(null);
   }, [mes]);
 
+  if (auditoria && auditoria.metasEsperadas === 0) {
+    return <p className={styles.metaHistoricoVazio}>Não há lojas ativas para calcular o histórico.</p>;
+  }
+
+  if (auditoria?.metasPendentes.length > 0) {
+    const quantidade = auditoria.metasPendentes.length;
+    const nenhumaCadastrada = quantidade === auditoria.metasEsperadas;
+    return (
+      <p className={styles.metaHistoricoAviso} role="status">
+        {nenhumaCadastrada ? "Nenhuma meta cadastrada para este mês." :
+          `Cadastro de metas incompleto: faltam ${quantidade} metas por loja e turno.`}
+        {" "}O gráfico ficará indisponível até todas as metas serem cadastradas.
+      </p>
+    );
+  }
+
   if (!historico.length) {
     return (
       <p className={styles.metaHistoricoVazio}>
-        O histórico ficará disponível após o início do mês e o cadastro da meta.
+        Ainda não há dias deste mês para mostrar a evolução.
       </p>
     );
   }
@@ -100,6 +116,12 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
     mega: item.nivel === "Megameta" ? item.desvioPercentual : null,
   }));
   const variacao = selecionado.variacaoPp;
+  const temPontosConfiaveis = historico.some(
+    (item) => item.dadosCompletos && item.desvioPercentual !== null,
+  );
+  const primeiraPendencia = auditoria?.primeiroDiaIncompleto;
+  const dataPrimeiraPendencia = primeiraPendencia === null || primeiraPendencia === undefined
+    ? null : String(primeiraPendencia).padStart(2, "0") + "/" + numeroMes;
   const textoMudanca = variacao === null
     ? "—"
     : variacao > 0
@@ -124,10 +146,19 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
           {historico.map((item) => (
             <option key={item.dia} value={item.dia}>
               {String(item.dia).padStart(2, "0") + "/" + numeroMes}
+            {item.dadosCompletos ? "" : " · dados pendentes"}
             </option>
           ))}
         </select>
       </div>
+      {auditoria?.totalPendencias > 0 && (
+        <p className={styles.metaHistoricoAviso} role="status">
+          ⚠ {auditoria.totalPendencias} lançamentos pendentes em {auditoria.diasComPendencias} dias.
+          {" "}A curva foi interrompida a partir de {dataPrimeiraPendencia} para não apresentar
+          percentuais distorcidos. Complete os lançamentos para atualizar o histórico.
+        </p>
+      )}
+      {temPontosConfiaveis ? (
       <div className={styles.metaHistoricoGrafico} role="group" aria-label="Evolução do desvio percentual da meta diária em relação à meta fixa">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
@@ -186,6 +217,11 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
+      ) : (
+        <p className={styles.metaHistoricoVazio}>
+          Nenhum ponto confiável para mostrar enquanto houver lançamentos pendentes.
+        </p>
+      )}
       <div className={styles.metaHistoricoLegenda}>
         <span><i className={styles.metaHistoricoLinhaNecessaria} /> Desvio da meta fixa</span>
         <span><i className={styles.metaHistoricoLinhaFixa} /> 0% = meta fixa</span>
@@ -205,7 +241,13 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
             <strong className={corDaVariacao(variacao)}>{textoMudanca}</strong>
           </div>
         </div>
-        {variacao === null && (
+        {!selecionado.dadosCompletos && (
+          <small>
+            Cálculo suspenso: faltam lançamentos deste dia ou de dias anteriores.
+            Os valores já registrados não representam o total definitivo.
+          </small>
+        )}
+        {variacao === null && selecionado.dadosCompletos && (
           <small className={styles.metaHistoricoVariacao}>
             {selecionado.mudouNivel
               ? "Mudou a etapa da meta; a comparação começa novamente."
@@ -214,10 +256,10 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual }) {
         )}
         <small>
           {selecionado.diasRestantes} {selecionado.diasRestantes === 1 ? "dia restante" : "dias restantes"}
-          {" · "}Vendido acumulado: {dinheiro.format(selecionado.acumulado)}
+          {" · "}{selecionado.dadosCompletos ? "Vendido acumulado" : "Vendas já lançadas"}: {dinheiro.format(selecionado.acumulado)}
         </small>
         {selecionado.concluida && <small>Todas as etapas conquistadas.</small>}
-        {!selecionado.concluida && selecionado.necessario === null && (
+        {selecionado.dadosCompletos && !selecionado.concluida && selecionado.necessario === null && (
           <small>Não restavam dias para recuperar o saldo.</small>
         )}
       </div>
