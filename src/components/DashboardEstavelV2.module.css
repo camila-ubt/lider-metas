@@ -1252,6 +1252,7 @@
 .metaHistoricoLegenda i { width: 24px; border-top: 3px solid; }
 .metaHistoricoLegenda .metaHistoricoLinhaNecessaria { border-color: #7650a7; }
 .metaHistoricoLegenda .metaHistoricoLinhaFixa { border-color: #a7a0ae; border-top-style: dashed; }
+.metaHistoricoLegenda .metaHistoricoLinhaParcial { border-color: #9b91a8; border-top-style: dashed; }
 .metaHistoricoDetalhe {
   display: grid;
   gap: 8px;
