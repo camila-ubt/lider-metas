@@ -1232,6 +1232,13 @@
 .metaHistoricoCabecalho small,
 .metaHistoricoNota,
 .metaHistoricoVazio { color: var(--muted); font-size: 11px; line-height: 1.5; }
+.metaHistoricoAviso {
+  margin: 0;
+  color: #8b4f35;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
 .metaHistoricoSelect {
   padding: 7px 10px;
   border: 1px solid var(--border);
