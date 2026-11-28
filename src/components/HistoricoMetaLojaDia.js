@@ -164,7 +164,7 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
         <p className={styles.metaHistoricoAviso} role="status">
           ⏳ {auditoria.totalAguardando} lançamentos ainda dentro do prazo
           {auditoria.turnosEmAndamento > 0
-            ? ` (${auditoria.turnosEmAndamento} de turnos em andamento)` : ""}.
+            ? ` (${auditoria.turnosEmAndamento} turnos ainda em andamento)` : ""}.
           {" "}Serão registrados no turno seguinte; não são pendências.
           {" "}O gráfico aguarda esses dados para continuar.
         </p>
