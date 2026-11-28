@@ -110,15 +110,21 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
     || historico[historico.length - 1];
   const diaTexto = String(selecionado.dia).padStart(2, "0") + "/" + numeroMes;
   const diaParcial = mesAtual && selecionado.dia === historico[historico.length - 1].dia;
-  const dadosGrafico = historico.map((item) => ({
-    ...item,
-    meta: item.dadosCompletos && item.nivel === "Meta" ? item.desvioPercentual : null,
-    super: item.dadosCompletos && item.nivel === "Supermeta" ? item.desvioPercentual : null,
-    mega: item.dadosCompletos && item.nivel === "Megameta" ? item.desvioPercentual : null,
-    metaParcial: item.parcial && item.nivel === "Meta" ? item.desvioPercentual : null,
-    superParcial: item.parcial && item.nivel === "Supermeta" ? item.desvioPercentual : null,
-    megaParcial: item.parcial && item.nivel === "Megameta" ? item.desvioPercentual : null,
-  }));
+  const dadosGrafico = historico.map((item, indice) => {
+    // Conectar a prévia ao último ponto confirmado quando estão na mesma etapa.
+    const pontoDeLigacao = item.dadosCompletos && historico[indice + 1]?.parcial &&
+      historico[indice + 1]?.nivel === item.nivel;
+    const mostrarParcial = item.parcial || pontoDeLigacao;
+    return {
+      ...item,
+      meta: item.dadosCompletos && item.nivel === "Meta" ? item.desvioPercentual : null,
+      super: item.dadosCompletos && item.nivel === "Supermeta" ? item.desvioPercentual : null,
+      mega: item.dadosCompletos && item.nivel === "Megameta" ? item.desvioPercentual : null,
+      metaParcial: mostrarParcial && item.nivel === "Meta" ? item.desvioPercentual : null,
+      superParcial: mostrarParcial && item.nivel === "Supermeta" ? item.desvioPercentual : null,
+      megaParcial: mostrarParcial && item.nivel === "Megameta" ? item.desvioPercentual : null,
+    };
+  });
   const variacao = selecionado.variacaoPp;
   const temPontosDisponiveis = historico.some(
     (item) => item.desvioPercentual !== null,
