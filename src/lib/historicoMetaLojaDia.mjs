@@ -116,11 +116,14 @@ export function gerarHistoricoMetaLojaDia({
   }
 
   const vendasPorDia = Array(dias + 1).fill(0);
+  const registrosPorDia = Array(dias + 1).fill(0);
   for (const venda of vendas) {
     const dia = Number(String(venda.data || "").slice(8, 10));
     const valor = Number(venda.valor_vendido || 0);
     if (Number.isInteger(dia) && dia >= 1 && dia <= dias && Number.isFinite(valor)) {
       vendasPorDia[dia] += valor;
+      if (venda.valor_vendido !== null && venda.valor_vendido !== undefined &&
+          Number.isFinite(Number(venda.valor_vendido))) registrosPorDia[dia] += 1;
     }
   }
 
@@ -142,26 +145,33 @@ export function gerarHistoricoMetaLojaDia({
       (auditoria.primeiroDiaIncompleto === null || dia < auditoria.primeiroDiaIncompleto)
     );
     existemPendenciasAtrasadas ||= (auditoria?.pendenciasPorDia[dia] || 0) > 0;
-    const alvo = dadosCompletos
+    // Enquanto o próximo turno ainda está no prazo, mostrar uma PRÉVIA
+    // somente se já houver algum lançamento real no dia. Não inventar zeros.
+    const parcial = !dadosCompletos && !existemPendenciasAtrasadas &&
+      (auditoria?.metasPendentes.length || 0) === 0 &&
+      registrosPorDia[dia] > 0;
+    const alvo = dadosCompletos || parcial
       ? niveis.find((nivel) => acumulado < nivel.valor) || null
       : null;
     const diasRestantes = mesAtual && dia === corte
       ? Math.max(0, Number(diasRestantesAtual) || 0)
       : dias - dia;
 
-    const necessario = dadosCompletos && alvo && diasRestantes > 0
+    const necessario = (dadosCompletos || parcial) && alvo && diasRestantes > 0
       ? (alvo.valor - acumulado) / (diasRestantes * lojas)
       : null;
-    const fixa = dadosCompletos && alvo ? alvo.valor / (dias * lojas) : null;
+    const fixa = (dadosCompletos || parcial) && alvo ? alvo.valor / (dias * lojas) : null;
     // A linha do gráfico representa o desvio percentual em relação à meta
     // fixa da mesma etapa. A mudança entre dias é medida em pontos percentuais.
     const desvioPercentual = necessario !== null && fixa > 0
       ? Number(((necessario / fixa - 1) * 100).toFixed(1))
       : null;
     const anterior = historico.at(-1);
-    const nivel = !dadosCompletos
-      ? (existemPendenciasAtrasadas ? "Dados pendentes" : "Aguardando lançamento")
-      : (alvo?.nome || "Megameta conquistada");
+    const situacao = dadosCompletos ? "confirmado" :
+      existemPendenciasAtrasadas ? "pendente" : parcial ? "parcial" : "aguardando";
+    const nivel = dadosCompletos || parcial
+      ? (alvo?.nome || "Megameta conquistada")
+      : (existemPendenciasAtrasadas ? "Dados pendentes" : "Aguardando lançamento");
     const mudouNivel = Boolean(anterior && dadosCompletos && anterior.dadosCompletos && anterior.nivel !== nivel);
     const variacaoPp = anterior && dadosCompletos && anterior.dadosCompletos && !mudouNivel
       && anterior.desvioPercentual !== null && desvioPercentual !== null
@@ -174,6 +184,8 @@ export function gerarHistoricoMetaLojaDia({
       acumulado,
       diasRestantes,
       nivel,
+      situacao,
+      parcial,
       dadosCompletos,
       pendenciasNoDia: auditoria?.pendenciasPorDia[dia] || 0,
       aguardandoNoDia: auditoria?.aguardandoPorDia[dia] || 0,
