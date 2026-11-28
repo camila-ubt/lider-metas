@@ -49,7 +49,7 @@ function PontoSelecionavel({ cx, cy, payload, diaSelecionado, selecionarDia }) {
     <g
       role="button"
       tabIndex={0}
-      aria-label={`Selecionar dados do dia ${dia}`}
+      aria-label={`Selecionar dados do dia ${dia}${payload?.parcial ? " (prévia parcial)" : ""}`}
       onClick={selecionar}
       onKeyDown={(evento) => {
         if (evento.key === "Enter" || evento.key === " ") {
@@ -64,7 +64,7 @@ function PontoSelecionavel({ cx, cy, payload, diaSelecionado, selecionarDia }) {
         cx={cx}
         cy={cy}
         r={selecionado ? 4 : 2.5}
-        fill="#7650a7"
+        fill={payload?.parcial ? "#9b91a8" : "#7650a7"}
         stroke={selecionado ? "#fff" : "none"}
         strokeWidth={2}
         pointerEvents="none"
@@ -106,18 +106,28 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
   }
 
   const selecionado = historico.find((item) => item.dia === diaSelecionado)
+    || [...historico].reverse().find((item) => item.desvioPercentual !== null)
     || historico[historico.length - 1];
   const diaTexto = String(selecionado.dia).padStart(2, "0") + "/" + numeroMes;
   const diaParcial = mesAtual && selecionado.dia === historico[historico.length - 1].dia;
-  const dadosGrafico = historico.map((item) => ({
-    ...item,
-    meta: item.nivel === "Meta" ? item.desvioPercentual : null,
-    super: item.nivel === "Supermeta" ? item.desvioPercentual : null,
-    mega: item.nivel === "Megameta" ? item.desvioPercentual : null,
-  }));
+  const dadosGrafico = historico.map((item, indice) => {
+    // Conectar a prévia ao último ponto confirmado quando estão na mesma etapa.
+    const pontoDeLigacao = item.dadosCompletos && historico[indice + 1]?.parcial &&
+      historico[indice + 1]?.nivel === item.nivel;
+    const mostrarParcial = item.parcial || pontoDeLigacao;
+    return {
+      ...item,
+      meta: item.dadosCompletos && item.nivel === "Meta" ? item.desvioPercentual : null,
+      super: item.dadosCompletos && item.nivel === "Supermeta" ? item.desvioPercentual : null,
+      mega: item.dadosCompletos && item.nivel === "Megameta" ? item.desvioPercentual : null,
+      metaParcial: mostrarParcial && item.nivel === "Meta" ? item.desvioPercentual : null,
+      superParcial: mostrarParcial && item.nivel === "Supermeta" ? item.desvioPercentual : null,
+      megaParcial: mostrarParcial && item.nivel === "Megameta" ? item.desvioPercentual : null,
+    };
+  });
   const variacao = selecionado.variacaoPp;
-  const temPontosConfiaveis = historico.some(
-    (item) => item.dadosCompletos && item.desvioPercentual !== null,
+  const temPontosDisponiveis = historico.some(
+    (item) => item.desvioPercentual !== null,
   );
   const primeiraPendencia = auditoria?.primeiroDiaIncompleto;
   const dataPrimeiraPendencia = primeiraPendencia === null || primeiraPendencia === undefined
@@ -146,8 +156,8 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
           {historico.map((item) => (
             <option key={item.dia} value={item.dia}>
               {String(item.dia).padStart(2, "0") + "/" + numeroMes}
-            {item.dadosCompletos ? "" : item.nivel === "Dados pendentes"
-              ? " · dados pendentes" : " · aguardando lançamento"}
+            {item.dadosCompletos ? "" : item.parcial ? " · prévia parcial"
+              : item.situacao === "pendente" ? " · dados pendentes" : " · aguardando lançamento"}
             </option>
           ))}
         </select>
@@ -166,10 +176,10 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
           {auditoria.turnosEmAndamento > 0
             ? ` (${auditoria.turnosEmAndamento} turnos ainda em andamento)` : ""}.
           {" "}Serão registrados no turno seguinte; não são pendências.
-          {" "}O gráfico aguarda esses dados para continuar.
+          {" "}O gráfico mostra os lançamentos disponíveis como prévia parcial, sem tratá-los como fechamento.
         </p>
       )}
-      {temPontosConfiaveis ? (
+      {temPontosDisponiveis ? (
       <div className={styles.metaHistoricoGrafico} role="group" aria-label="Evolução do desvio percentual da meta diária em relação à meta fixa">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart
@@ -202,17 +212,21 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
             />
             <ReferenceLine y={0} stroke="#a7a0ae" strokeWidth={2} strokeDasharray="5 4" />
             {[
-              { campo: "meta", nome: "Meta" },
-              { campo: "super", nome: "Supermeta" },
-              { campo: "mega", nome: "Megameta" },
+              { campo: "meta", nome: "Meta", parcial: false },
+              { campo: "super", nome: "Supermeta", parcial: false },
+              { campo: "mega", nome: "Megameta", parcial: false },
+              { campo: "metaParcial", nome: "Meta · prévia", parcial: true },
+              { campo: "superParcial", nome: "Supermeta · prévia", parcial: true },
+              { campo: "megaParcial", nome: "Megameta · prévia", parcial: true },
             ].map((serie) => (
               <Line
                 key={serie.campo}
                 type="monotone"
                 dataKey={serie.campo}
                 name={serie.nome}
-                stroke="#7650a7"
-                strokeWidth={3}
+                stroke={serie.parcial ? "#9b91a8" : "#7650a7"}
+                strokeDasharray={serie.parcial ? "5 5" : undefined}
+                strokeWidth={serie.parcial ? 2.5 : 3}
                 dot={(ponto) => (
                   <PontoSelecionavel
                     {...ponto}
@@ -230,21 +244,22 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
       </div>
       ) : (
         <p className={styles.metaHistoricoVazio}>
-          Nenhum ponto completo disponível para mostrar a evolução.
+          Ainda não há vendas lançadas suficientes para calcular a evolução.
         </p>
       )}
       <div className={styles.metaHistoricoLegenda}>
         <span><i className={styles.metaHistoricoLinhaNecessaria} /> Desvio da meta fixa</span>
         <span><i className={styles.metaHistoricoLinhaFixa} /> 0% = meta fixa</span>
+        <span><i className={styles.metaHistoricoLinhaParcial} /> Prévia parcial</span>
       </div>
       <div className={styles.metaHistoricoDetalhe} aria-live="polite">
         <div className={styles.metaHistoricoDetalheTopo}>
-          <strong>{diaTexto}{diaParcial ? " · Em andamento" : ""}</strong>
+          <strong>{diaTexto}{selecionado.parcial ? " · Prévia parcial" : diaParcial ? " · Em andamento" : ""}</strong>
           <span>{selecionado.nivel}</span>
         </div>
         <div className={styles.metaHistoricoValores}>
           <div>
-            <small>Em relação à meta fixa</small>
+            <small>Em relação à meta fixa{selecionado.parcial ? " (prévia)" : ""}</small>
             <strong className={corDaVariacao(selecionado.desvioPercentual)}>{percentual(selecionado.desvioPercentual, true)}</strong>
           </div>
           <div>
@@ -254,11 +269,15 @@ export default function HistoricoMetaLojaDia({ historico, mes, mesAtual, auditor
         </div>
         {!selecionado.dadosCompletos && (
           <small>
-            {selecionado.nivel === "Dados pendentes"
-              ? "Cálculo suspenso: existem lançamentos atrasados deste dia ou de dias anteriores."
-              : "Cálculo aguardando turnos em andamento ou registros previstos para o turno seguinte."}
-            {" "}Os valores já registrados não representam o total definitivo.
+            {selecionado.parcial
+              ? "Prévia calculada apenas com as vendas já registradas. A meta necessária pode diminuir quando entrar o próximo turno; não é fechamento definitivo."
+              : selecionado.situacao === "pendente"
+                ? "Cálculo suspenso: existem lançamentos atrasados deste dia ou de dias anteriores."
+                : "Sem registro suficiente para a prévia; aguardando lançamento no turno seguinte."}
           </small>
+        )}
+        {selecionado.parcial && (
+          <small>Mudança em pontos percentuais indisponível até completar os lançamentos.</small>
         )}
         {variacao === null && selecionado.dadosCompletos && (
           <small className={styles.metaHistoricoVariacao}>
