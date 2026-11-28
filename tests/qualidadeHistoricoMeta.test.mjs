@@ -118,8 +118,11 @@ test("às 18h27 três turnos da noite ainda estão em andamento, não pendentes"
     totalDias: 30, diaCorte: 3, auditoria, mesAtual: true,
     diasRestantesAtual: 28,
   });
-  assert.equal(historico[2].nivel, "Aguardando lançamento");
-  assert.equal(historico[2].desvioPercentual, null);
+  assert.equal(historico[2].situacao, "parcial");
+  assert.equal(historico[2].parcial, true);
+  assert.ok(Number.isFinite(historico[2].desvioPercentual));
+  assert.equal(historico[2].variacaoPp, null);
+  assert.equal(historico[2].dadosCompletos, false);
   assert.ok(Number.isFinite(historico[1].desvioPercentual));
 });
 
@@ -200,4 +203,75 @@ test("prazos seguem os horários de turno configurados", () => {
   assert.equal(auditarHistoricoMetaLojaDia({
     ...base, agora: new Date(2026, 10, 4, 15, 30),
   }).totalPendencias, 2);
+});
+
+
+test("a prévia da manhã lançada à noite mantém o gráfico atualizado", () => {
+  const vendas = [...registros(1), ...registros(2),
+    ...registros(3).filter((venda) => venda.periodo === "manha")];
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 3, 18, 27),
+  });
+  const historico = gerarHistoricoMetaLojaDia({
+    vendas, metaMensal: 10000, quantidadeLojas: 2, totalDias: 30,
+    diaCorte: 3, mesAtual: true, diasRestantesAtual: 28, auditoria,
+  });
+  assert.equal(auditoria.totalPendencias, 0);
+  assert.equal(auditoria.totalAguardando, 2);
+  assert.equal(historico[2].situacao, "parcial");
+  assert.ok(Number.isFinite(historico[2].desvioPercentual));
+  assert.equal(historico[2].variacaoPp, null);
+  assert.equal(historico[2].concluida, false);
+  assert.equal(historico[1].dadosCompletos, true);
+});
+
+test("registro explícito de R$ 0 no dia permite prévia, mas não supõe venda do turno ausente", () => {
+  const vendas = [...registros(1), ...registros(2), {
+    data: "2026-11-03", loja_id: 1, periodo: "manha", valor_vendido: 0,
+  }];
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 3, 18, 27),
+  });
+  const historico = gerarHistoricoMetaLojaDia({
+    vendas, metaMensal: 10000, quantidadeLojas: 2, totalDias: 30,
+    diaCorte: 3, mesAtual: true, diasRestantesAtual: 28, auditoria,
+  });
+  assert.equal(historico[2].parcial, true);
+  assert.equal(historico[2].vendidoDia, 0);
+  assert.ok(Number.isFinite(historico[2].desvioPercentual));
+  assert.equal(historico[2].variacaoPp, null);
+});
+
+test("dia sem nenhum lançamento não gera ponto artificial", () => {
+  const vendas = [...registros(1), ...registros(2)];
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 3, 18, 27),
+  });
+  const historico = gerarHistoricoMetaLojaDia({
+    vendas, metaMensal: 10000, quantidadeLojas: 2, totalDias: 30,
+    diaCorte: 3, mesAtual: true, diasRestantesAtual: 28, auditoria,
+  });
+  assert.equal(historico[2].parcial, false);
+  assert.equal(historico[2].desvioPercentual, null);
+  assert.equal(historico[2].situacao, "aguardando");
+});
+
+test("lançamentos realmente vencidos não geram continuação enganosa", () => {
+  const vendas = [...registros(1), ...registros(2, "2|noite"), ...registros(3)];
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 5, 18, 27),
+  });
+  const historico = gerarHistoricoMetaLojaDia({
+    vendas, metaMensal: 10000, quantidadeLojas: 2, totalDias: 30,
+    diaCorte: 3, auditoria,
+  });
+  assert.equal(auditoria.totalPendencias, 1);
+  assert.equal(historico[1].parcial, false);
+  assert.equal(historico[1].desvioPercentual, null);
+  assert.equal(historico[2].parcial, false);
+  assert.equal(historico[2].desvioPercentual, null);
 });
