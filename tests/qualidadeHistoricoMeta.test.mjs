@@ -92,3 +92,106 @@ test("dia corrente incompleto não é confundido com venda zero", () => {
   assert.equal(auditoria.primeiroDiaIncompleto, 2);
   assert.equal(historico[1].desvioPercentual, null);
 });
+
+
+test("às 18h27 três turnos da noite ainda estão em andamento, não pendentes", () => {
+  const vendas = [...registros(1), ...registros(2), ...registros(3, "1|noite")];
+  const vendasSemNoites = vendas.filter(
+    (venda) => !(venda.data === "2026-11-03" && venda.periodo === "noite"),
+  );
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas: vendasSemNoites, diaCorte: 3,
+    agora: new Date(2026, 10, 3, 18, 27),
+  });
+  assert.equal(auditoria.totalPendencias, 0);
+  assert.equal(auditoria.totalAguardando, 2);
+  assert.equal(auditoria.turnosEmAndamento, 2);
+  assert.equal(auditoria.primeiroDiaIncompleto, 3);
+  const historico = gerarHistoricoMetaLojaDia({
+    vendas: vendasSemNoites, metaMensal: 10000, quantidadeLojas: 2,
+    totalDias: 30, diaCorte: 3, auditoria, mesAtual: true,
+    diasRestantesAtual: 28,
+  });
+  assert.equal(historico[2].nivel, "Aguardando lançamento");
+  assert.equal(historico[2].desvioPercentual, null);
+  assert.ok(Number.isFinite(historico[1].desvioPercentual));
+});
+
+test("a noite fechada às 22h continua dentro do prazo até o fim da manhã seguinte", () => {
+  const vendas = [...registros(1), ...registros(2), ...registros(3).filter(
+    (venda) => venda.periodo !== "noite",
+  )];
+  const antesDeRegistrar = new Date(2026, 10, 3, 23, 0);
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3, agora: antesDeRegistrar,
+  });
+  assert.equal(auditoria.totalPendencias, 0);
+  assert.equal(auditoria.totalAguardando, 2);
+  assert.equal(auditoria.turnosEmAndamento, 0);
+
+  const manhaSeguinte = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 4, 15, 59),
+  });
+  assert.equal(manhaSeguinte.totalPendencias, 0);
+  assert.equal(manhaSeguinte.totalAguardando, 2);
+
+  const passouPrazo = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 4, 16, 0),
+  });
+  assert.equal(passouPrazo.totalPendencias, 2);
+  assert.equal(passouPrazo.totalAguardando, 0);
+  assert.equal(passouPrazo.diasComPendencias, 1);
+});
+
+test("manhã sem registro aguarda o turno da noite e só fica pendente depois das 22h", () => {
+  const vendas = [...registros(1), ...registros(2), ...registros(3).filter(
+    (venda) => venda.periodo !== "manha",
+  )];
+  const antes = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 3, 18, 27),
+  });
+  assert.equal(antes.totalPendencias, 0);
+  assert.equal(antes.totalAguardando, 2);
+  assert.equal(antes.turnosEmAndamento, 0);
+
+  const depois = auditarHistoricoMetaLojaDia({
+    mes, lojas, metas, vendas, diaCorte: 3,
+    agora: new Date(2026, 10, 3, 22, 0),
+  });
+  assert.equal(depois.totalPendencias, 2);
+});
+
+test("prazo de lançamento da noite respeita a virada para o próximo mês", () => {
+  const fimNovembro = "2026-11";
+  const auditoria = auditarHistoricoMetaLojaDia({
+    mes: fimNovembro, lojas, metas,
+    vendas: [{ data: "2026-11-30", loja_id: 1, periodo: "manha", valor_vendido: 100 }],
+    diaCorte: 30, agora: new Date(2026, 11, 1, 15, 59),
+  });
+  assert.equal(auditoria.pendenciasPorDia[30], 1);
+  assert.equal(auditoria.aguardandoPorDia[30], 2);
+  const vencido = auditarHistoricoMetaLojaDia({
+    mes: fimNovembro, lojas, metas, vendas: [],
+    diaCorte: 30, agora: new Date(2026, 11, 1, 16, 0),
+  });
+  assert.equal(vencido.aguardandoPorDia[30], 0);
+  assert.equal(vencido.pendenciasPorDia[30], 4);
+});
+
+test("prazos seguem os horários de turno configurados", () => {
+  const vendas = [...registros(1), ...registros(2), ...registros(3).filter(
+    (venda) => venda.periodo !== "noite",
+  )];
+  const base = {
+    mes, lojas, metas, vendas, diaCorte: 3, fimManha: 15 * 60 + 30, fimNoite: 23 * 60,
+  };
+  assert.equal(auditarHistoricoMetaLojaDia({
+    ...base, agora: new Date(2026, 10, 4, 15, 29),
+  }).totalPendencias, 0);
+  assert.equal(auditarHistoricoMetaLojaDia({
+    ...base, agora: new Date(2026, 10, 4, 15, 30),
+  }).totalPendencias, 2);
+});
