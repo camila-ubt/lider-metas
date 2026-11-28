@@ -11,7 +11,7 @@ import { contextoDoMes } from "@/lib/contextoMes";
 import { classificarProjecao } from "@/lib/classificarProjecao.mjs";
 import { calcularProjecaoTurno, somarProjecoes } from "@/lib/projecaoTurnos.mjs";
 import { calcularMetaPorLojaDia, calcularVariacaoMetaPorLojaDia } from "@/lib/metaPorLojaDia.mjs";
-import { gerarHistoricoMetaLojaDia } from "@/lib/historicoMetaLojaDia.mjs";
+import { auditarHistoricoMetaLojaDia, gerarHistoricoMetaLojaDia } from "@/lib/historicoMetaLojaDia.mjs";
 import { encontrarPeriodoMaisAtrasado } from "@/lib/periodoMaisAtrasado.mjs";
 import ResumoPADashboard from "./ResumoPADashboard";
 import HistoricoMetaLojaDia from "./HistoricoMetaLojaDia";
@@ -347,9 +347,13 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
     const variacaoMetaPorLojaDia = calcularVariacaoMetaPorLojaDia({
       metaAtual: metaPorLojaDia, jornada, totalDias, quantidadeLojas: lojas.length,
     });
+    const auditoriaMetaLojaDia = auditarHistoricoMetaLojaDia({
+      mes, lojas, metas, vendas, diaCorte,
+    });
     const historicoMetaLojaDia = gerarHistoricoMetaLojaDia({
       vendas, metaMensal: meta, quantidadeLojas: lojas.length,
       totalDias, diaCorte, mesAtual, diasRestantesAtual: diasRestantesGeral,
+      auditoria: auditoriaMetaLojaDia,
     });
 
     let acumulado = 0;
@@ -404,7 +408,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       diasRestantes: diasRestantesGeral, diasRestantesManha, diasRestantesNoite,
       diasLancados: diasLancados.size, totalVendido, totalManha, totalNoite,
       meta, supermeta, megameta, jornada, media, projecao, pendentesProjecao, necessarioDia, metaPorLojaDia, variacaoMetaPorLojaDia,
-      historicoMetaLojaDia,
+      historicoMetaLojaDia, auditoriaMetaLojaDia,
       acumuladoGeral, lojasDetalhadas, ranking, nivelProjetado, maiorGrafico,
       periodoMaisAtrasado,
       nivelFechado: nivelFechado(totalVendido, meta),
@@ -571,7 +575,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       </div>
       {metaHistoricoAberto && (
         <article id={idMetaHistorico} className={`${styles.card} ${styles.metaHistoricoCard}`}>
-          <HistoricoMetaLojaDia historico={dados.historicoMetaLojaDia} mes={mes} mesAtual={dados.mesAtual} />
+          <HistoricoMetaLojaDia historico={dados.historicoMetaLojaDia} auditoria={dados.auditoriaMetaLojaDia} mes={mes} mesAtual={dados.mesAtual} />
         </article>
       )}
 
