@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import ImportarAthos from "@/components/ImportarAthos";
 
 function mesAtual() {
   const partes = new Intl.DateTimeFormat("en-CA", {
@@ -27,6 +28,7 @@ export default function DesempenhoIndividual() {
   const [mes, setMes] = useState(mesAtual);
   const [lojaId, setLojaId] = useState("");
   const [dados, setDados] = useState(null);
+  const [revisao, setRevisao] = useState(0);
   const [erro, setErro] = useState("");
   const [erroDados, setErroDados] = useState("");
   const [carregando, setCarregando] = useState(false);
@@ -88,7 +90,11 @@ export default function DesempenhoIndividual() {
           if (l.error) throw l.error;
           linhas = l.data || [];
         }
-        if (!cancelado) setDados({ id, mes, dias, linhas });
+        const athos = await supabase.from("vendas_individuais_athos")
+          .select("data,loja_id,vendas,pecas,faturamento_centavos,numero_athos")
+          .eq("usuario_id",id).gte("data",inicio).lt("data",fim).order("data");
+        if (athos.error) throw athos.error;
+        if (!cancelado) setDados({ id, mes, dias, linhas, athos: athos.data || [] });
       } catch (e) {
         if (!cancelado) setErroDados(e.message || "Não foi possível consultar o histórico.");
       } finally {
@@ -97,24 +103,33 @@ export default function DesempenhoIndividual() {
     }
     carregar();
     return () => { cancelado = true; };
-  }, [id, mes, acesso, supabase]);
+  }, [id, mes, acesso, supabase, revisao]);
 
   const resultado = dados?.id === id && dados?.mes === mes ? dados : null;
   const linhas = (resultado?.linhas || []).filter(l => !lojaId || String(l.loja_id) === lojaId);
   const vendas = linhas.reduce((s,l) => s + Number(l.vendas), 0);
   const pecas = linhas.reduce((s,l) => s + Number(l.pecas), 0);
   const diasComRegistro = new Set(linhas.map(l => l.dia_id)).size;
+  const importados = (resultado?.athos || []).filter(l=>!lojaId || String(l.loja_id)===lojaId);
+  const vendasAtos = importados.reduce((s,l)=>s+Number(l.vendas),0);
+  const pecasAtos = importados.reduce((s,l)=>s+Number(l.pecas),0);
+  const valorAtos = importados.reduce((s,l)=>s+Number(l.faturamento_centavos),0);
+  const diasPorId = new Map((resultado?.dias||[]).map(d=>[d.id,d.data]));
+  const paPorDiaLoja = new Map(linhas.map(l=>[diasPorId.get(l.dia_id)+"-"+l.loja_id,l]));
+  const moeda = v=>(v/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
   const formatarPA = (p,v) => v > 0 ? (p/v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
 
   return (
     <main style={{ maxWidth: 900, margin: "auto", padding: "20px 16px" }}>
       <Link href="/">← Voltar ao Líder Metas</Link>
       <h1>Desempenho individual</h1>
-      <p>Histórico por vendedora · dados registrados no Cálculo PA</p>
+      <p>Histórico individual · Atos e Cálculo PA</p>
       {acesso === "carregando" && <p>Verificando acesso...</p>}
       {acesso === "negado" && <p>Acesso restrito à administração.</p>}
       {acesso === "erro" && <p role="alert">{erro}</p>}
       {acesso === "permitido" && <>
+        <ImportarAthos supabase={supabase} vendedoras={vendedoras} lojas={lojas} mesInicial={mes}
+          onSalvo={(usuario,competencia,loja)=>{setFiltro(vendedoras.find(v=>v.id===usuario)?.ativo?"ativas":"todas");setId(usuario);setMes(competencia);setLojaId(loja);setRevisao(v=>v+1);}} />
         <section className="panel" style={{ display: "grid", gap: 12 }}>
           <label>Status da vendedora
             <select value={filtro} onChange={e => { setFiltro(e.target.value); setId(""); setDados(null); setErroDados(""); setCarregando(false); }}>
@@ -152,7 +167,23 @@ export default function DesempenhoIndividual() {
               ))}</tbody></table>
             </div>
           </> : <p>Nenhum lançamento encontrado para esta seleção.</p>)}
-          <p>Faturamento e conferência com o Atos serão incluídos na etapa de importação. Nenhum dado é alterado nesta tela.</p>
+          {!carregando && !erroDados && resultado && <section>
+            <h3>Demonstrativos Atos</h3>
+            {importados.length ? <>
+              <div style={{display:"grid",gridTemplateColumns:"repeat(2,minmax(0,1fr))",gap:12}}>
+                <div>Faturamento importado<br/><strong>{moeda(valorAtos)}</strong></div>
+                <div>Ticket médio<br/><strong>{vendasAtos?moeda(valorAtos/vendasAtos):"—"}</strong></div>
+                <div>PA no Atos<br/><strong>{formatarPA(pecasAtos,vendasAtos)}</strong></div>
+                <div>Vendas / peças<br/><strong>{vendasAtos} / {pecasAtos}</strong></div>
+              </div>
+              <p>Comparação dos dias importados, não necessariamente do mês completo.</p>
+              <div style={{overflowX:"auto"}}><table><thead><tr><th>Data</th><th>Loja</th><th>Valor</th><th>Vendas</th><th>Peças</th><th>Conferência PA</th></tr></thead><tbody>
+                {importados.map(l=>{const p=paPorDiaLoja.get(l.data+"-"+l.loja_id);return <tr key={l.data+"-"+l.loja_id}>
+                  <td>{l.data.split("-").reverse().join("/")}</td><td>{lojas.find(x=>String(x.id)===String(l.loja_id))?.codigo||l.loja_id}</td><td>{moeda(l.faturamento_centavos)}</td><td>{l.vendas}</td><td>{l.pecas}</td><td>{!p?"Sem lançamento PA":Number(p.vendas)===Number(l.vendas)&&Number(p.pecas)===Number(l.pecas)?"Confere":"Divergente: PA "+p.vendas+" vendas / "+p.pecas+" peças"}</td></tr>;})}
+              </tbody></table></div>
+            </>:<p>Nenhum demonstrativo Atos importado para esta seleção.</p>}
+            <p>A conferência não modifica os lançamentos do PA nem as métricas gerais.</p>
+          </section>}
         </section>}
       </>}
     </main>
