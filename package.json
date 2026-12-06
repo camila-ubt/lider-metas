@@ -7,7 +7,9 @@
     "build": "next build",
     "test": "node --test tests/*.test.mjs",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "prebuild": "node scripts/preparar-ocr.mjs",
+    "predev": "node scripts/preparar-ocr.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
