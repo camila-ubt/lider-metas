@@ -8,39 +8,6 @@ const rotulo=v=>String(v.numero_athos).padStart(2,"0")+" — "+v.nome+(!v.ativo?
 const inteiro=v=>v!==""&&v!=null&&Number.isSafeInteger(Number(v))&&Number(v)>=0;
 const dataValida=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&!Number.isNaN(Date.parse(v+"T12:00:00Z"))&&new Date(v+"T12:00:00Z").toISOString().slice(0,10)===v;
 
-async function reduzirFoto(file) {
-  if((file.type&&!file.type.startsWith("image/"))||file.size>25_000_000||!file.size)throw Error("Selecione uma foto válida de até 25 MB.");
-  let imagem;
-  let url;
-  try {
-    if(typeof createImageBitmap==="function") imagem=await createImageBitmap(file);
-  } catch { /* alguns navegadores Android não decodificam a câmera por ImageBitmap */ }
-  if(!imagem){
-    url=URL.createObjectURL(file);
-    try{
-      imagem=await new Promise((resolve,reject)=>{
-        const img=new Image();
-        img.onload=()=>resolve(img);
-        img.onerror=()=>reject(Error("Não foi possível abrir a foto. Tente selecionar a imagem pela galeria."));
-        img.src=url;
-      });
-    }catch(e){URL.revokeObjectURL(url);throw e;}
-  }
-  try {
-    const canvas=document.createElement("canvas");
-    const escala=Math.min(1,2400/Math.max(imagem.width,imagem.height));
-    canvas.width=Math.max(1,Math.round(imagem.width*escala));
-    canvas.height=Math.max(1,Math.round(imagem.height*escala));
-    canvas.getContext("2d").drawImage(imagem,0,0,canvas.width,canvas.height);
-    let blob;
-    for(const qualidade of [0.9,0.75,0.6]){
-      blob=await new Promise(resolve=>canvas.toBlob(resolve,"image/jpeg",qualidade));
-      if(blob&&blob.size<=3_000_000) return blob;
-    }
-    throw Error("Foto muito grande; aproxime o relatório e tente novamente.");
-  }finally{imagem.close?.();if(url)URL.revokeObjectURL(url);}
-}
-
 export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSalvo}){
   const [aberto,setAberto]=useState(false);
   const [loja,setLoja]=useState("");
@@ -57,6 +24,7 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
   const [arquivo,setArquivo]=useState(null);
   const [previa,setPrevia]=useState("");
   const [etapaFoto,setEtapaFoto]=useState("");
+  const [textoOCR,setTextoOCR]=useState("");
   const cameraRef=useRef(null);
   const galeriaRef=useRef(null);
   const bloqueioFoto=useRef(false);
@@ -91,11 +59,11 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
   function foto(evento){
     const file=evento.currentTarget.files?.[0];
     if(!file)return;
-    setArquivo(file);setEtapaFoto("Foto selecionada. Toque em Ler demonstrativo.");
+    setArquivo(file);setTextoOCR("");setEtapaFoto("Foto selecionada. Toque em Ler demonstrativo.");
     setErro("");setAviso("");setLinhas([]);setTotais(null);setPeriodo("");setId("");setConsultado("");setVinculo(null);invalidar();
   }
   function limparFoto(){
-    setArquivo(null);setEtapaFoto("");
+    setArquivo(null);setTextoOCR("");setEtapaFoto("");
     if(cameraRef.current)cameraRef.current.value="";
     if(galeriaRef.current)galeriaRef.current.value="";
   }
@@ -106,9 +74,11 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
     setEtapaFoto("Preparando fotografia...");
     setOcupado(true);setErro("");setAviso("");setLinhas([]);setTotais(null);setPeriodo("");setId("");setConsultado("");setVinculo(null);invalidar();
     try{
-      const blob=await reduzirFoto(file);
+      if((file.type&&!file.type.startsWith("image/"))||file.size>25_000_000||!file.size)throw Error("Selecione uma foto válida de até 25 MB.");
+      setTextoOCR("");
       const {lerAthosLocal}=await import("@/lib/athos/ocr-local");
-      const d=await lerAthosLocal(blob,setEtapaFoto);
+      const d=await lerAthosLocal(file,setEtapaFoto);
+      setTextoOCR(d.textoOCR||"");
       const mesesLidos=[...new Set(d.linhas.map(l=>l.data.slice(0,7)))];
       const m=d.inicio?.slice(0,7)||(mesesLidos.length===1?mesesLidos[0]:mes);
       const n=d.numero_athos!=null?String(d.numero_athos):numero;
@@ -117,7 +87,7 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
       setTotais(d.total);setPeriodo([d.inicio,d.fim].filter(Boolean).join(" a "));
       setAviso([d.aviso,d.fim&&d.fim.slice(0,7)!==m?"O relatório precisa abranger somente um mês.":""].filter(Boolean).join(" "));
       if(n)await buscar(m,n);
-      setEtapaFoto(d.linhas.length?"Leitura concluída no celular. Confira os dados abaixo.":"Nenhuma linha identificada. Fotografe a tabela mais de perto ou preencha manualmente.");
+      setEtapaFoto(d.linhas.length?"Leitura concluída no celular. Confira os dados abaixo.":"O OCR terminou as duas tentativas, mas não conseguiu identificar as linhas. Veja o diagnóstico da leitura abaixo.");
     }catch(e){setErro(e.message||"Falha ao ler a foto.");setEtapaFoto("Leitura não concluída. Tente novamente ou selecione outra foto.");}finally{bloqueioFoto.current=false;setOcupado(false);}
   }
   async function salvar(){
@@ -152,6 +122,7 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
         </>}
         {etapaFoto&&<p role="status" aria-live="polite">{etapaFoto}</p>}
         {erro&&<p role="alert">{erro}</p>}
+        {textoOCR&&<details><summary>Diagnóstico: texto reconhecido na foto</summary><pre style={{whiteSpace:"pre-wrap",overflowWrap:"anywhere",fontSize:12,maxHeight:240,overflow:"auto"}}>{textoOCR}</pre><small>Este texto fica somente na memória da página e não é salvo no banco.</small></details>}
       </div>
       <small>Confira as datas, o código e os valores com a prévia da foto. Campos ilegíveis podem ser corrigidos manualmente.</small>
       <label>Competência<input type="month" value={mes} disabled={ocupado} onChange={e=>mudarIdentidade(e.target.value,numero)}/></label>
