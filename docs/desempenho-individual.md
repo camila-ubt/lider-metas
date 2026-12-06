@@ -3,11 +3,11 @@
 ## Estado atual confirmado no banco
 
 - `usuarios_pa.id` é UUID; `dias_pa.usuario_id` e seus lançamentos identificam a pessoa, não o número Atos.
-- `usuarios_pa_numero_athos_unique` impede a reutilização do número mesmo após desativação.
+- A restrição global anterior foi substituída por `usuarios_pa_athos_reserva_unique`, que protege códigos reservados mesmo durante solicitações pendentes.
 - Novos cadastros começam inativos, aguardando aprovação; portanto, um índice limitado apenas a perfis ativos não é suficiente para reservar códigos.
 - A primeira tela consulta os registros do PA pelo UUID, com filtro de ativas/inativas/todas, número e nome, mês e loja. As visualizações existentes de PA e as métricas de vendas das lojas permanecem intocadas.
 
-## Próxima alteração de banco (ainda não aplicada)
+## Banco — migração aplicada em 06/12/2026
 
 Criar histórico de atribuições por UUID, número Atos e competência mensal (primeiro dia do mês). A chave única (numero_athos, competencia) deve impedir que duas pessoas utilizem o mesmo código no mesmo mês, inclusive entre lojas. Validar a faixa atual de códigos (1–18). Um perfil pode possuir vínculos em várias competências; a identidade do lançamento permanece o UUID.
 
@@ -33,3 +33,7 @@ Salvar somente dados estruturados em registros independentes, com identidade, lo
 - Importação anterior e posterior à virada do mês associa cada dia à pessoa correta; ambiguidades exigem conferência.
 - Filtros de ativas, inativas e todas não alteram dados ou métricas.
 - Acesso ao painel restrito à administração e validado também pelas políticas do banco.
+
+## Implementação e verificação
+
+Migração `20261206224159_vinculos_athos_competencia_mensal.sql` aplicada no Supabase compartilhado. Foram recuperados 28 vínculos com evidência do PA. Os totais de 707 dias, 572 lançamentos, 3421 vendas e 7126 peças permaneceram iguais. O teste transacional (revertido ao final) confirmou bloqueio do código ocupado, reserva até a virada, reutilização após liberação e proteção contra duas solicitações pendentes. A consulta `vinculos_athos_consulta` combina vínculos persistidos e evidência atual do PA; conflitos não recebem UUID automático. A baixa comum libera a partir do mês seguinte; para as três inativas anteriores à migração, a administração precisa confirmar o último mês de uso. A interface desta branch permite a confirmação e a consulta individual; ainda precisa de validação de build e preview. Não foi realizada importação de fotografias nesta etapa. A alteração direta de um número histórico no perfil foi bloqueada para preservar a associação; uma futura troca de número da mesma pessoa exigirá fluxo próprio.
