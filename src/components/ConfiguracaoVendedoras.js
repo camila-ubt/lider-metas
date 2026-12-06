@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
 
@@ -224,7 +225,10 @@ export default function ConfiguracaoVendedoras() {
                 <h2>Configuração das vendedoras</h2>
                 <p className="muted">Pedidos novos ficam separados das vendedoras que já foram aprovadas.</p>
               </div>
-              <button type="button" className="secondary-button" onClick={carregar}>Atualizar</button>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <Link className="secondary-button" href="/desempenho-individual">Desempenho individual</Link>
+                <button type="button" className="secondary-button" onClick={carregar}>Atualizar</button>
+              </div>
             </div>
 
             <div className="config-vendedoras-resumo">
