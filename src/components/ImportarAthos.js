@@ -107,21 +107,17 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
     setOcupado(true);setErro("");setAviso("");setLinhas([]);setTotais(null);setPeriodo("");setId("");setConsultado("");setVinculo(null);invalidar();
     try{
       const blob=await reduzirFoto(file);
-      setEtapaFoto("Lendo demonstrativo...");
-      const {data:{session}}=await supabase.auth.getSession();
-      if(!session)throw Error("Sessão expirada.");
-      const resp=await fetch("/api/athos/reconhecer",{method:"POST",headers:{Authorization:"Bearer "+session.access_token,"Content-Type":"image/jpeg"},body:blob,cache:"no-store"});
-      const d=await resp.json();
-      if(!resp.ok)throw Error(d.erro||"Falha na leitura.");
-      const m=d.inicio?.slice(0,7)||mes;
-      const n=d.numero_athos!=null?String(d.numero_athos):"";
+      const {lerAthosLocal}=await import("@/lib/athos/ocr-local");
+      const d=await lerAthosLocal(blob,setEtapaFoto);
+      const mesesLidos=[...new Set(d.linhas.map(l=>l.data.slice(0,7)))];
+      const m=d.inicio?.slice(0,7)||(mesesLidos.length===1?mesesLidos[0]:mes);
+      const n=d.numero_athos!=null?String(d.numero_athos):numero;
       setMes(m);setNumero(n);
       setLinhas(d.linhas.map(l=>({data:l.data||"",vendas:l.vendas??"",pecas:l.pecas??"",faturamento_centavos:l.faturamento_centavos??""})));
       setTotais(d.total);setPeriodo([d.inicio,d.fim].filter(Boolean).join(" a "));
       setAviso([d.aviso,d.fim&&d.fim.slice(0,7)!==m?"O relatório precisa abranger somente um mês.":""].filter(Boolean).join(" "));
       if(n)await buscar(m,n);
-      limparFoto();
-      setEtapaFoto(d.linhas.length?"Leitura concluída. Confira os dados abaixo.":"Nenhuma linha identificada. Confira o relatório.");
+      setEtapaFoto(d.linhas.length?"Leitura concluída no celular. Confira os dados abaixo.":"Nenhuma linha identificada. Fotografe a tabela mais de perto ou preencha manualmente.");
     }catch(e){setErro(e.message||"Falha ao ler a foto.");setEtapaFoto("Leitura não concluída. Tente novamente ou selecione outra foto.");}finally{bloqueioFoto.current=false;setOcupado(false);}
   }
   async function salvar(){
@@ -130,14 +126,14 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
     try{
       const {data,error}=await supabase.rpc("salvar_demonstrativo_athos",{p_numero:Number(numero),p_mes:mes+"-01",p_usuario:id,p_loja:Number(loja),p_linhas:linhas.map(l=>({data:l.data,vendas:Number(l.vendas),pecas:Number(l.pecas),faturamento_centavos:Number(l.faturamento_centavos)}))});
       if(error)throw error;
-      setSucesso(data+" dias salvos. Registros repetidos foram atualizados, não somados.");setConferido(false);onSalvo?.(id,mes,loja);
+      setSucesso(data+" dias salvos. Registros repetidos foram atualizados, não somados.");setConferido(false);limparFoto();onSalvo?.(id,mes,loja);
     }catch(e){setErro(e.message||"Não foi possível salvar.");}finally{setOcupado(false);}
   }
   function editar(i,k,v){setLinhas(prev=>prev.map((l,j)=>i===j?{...l,[k]:v}:l));invalidar();}
   return <section className="panel" style={{marginBottom:16}}>
     <button type="button" className="primary-button" disabled={ocupado} onClick={()=>{if(aberto)limparFoto();setAberto(v=>!v);}} aria-expanded={aberto}> {aberto?"Fechar importação":"Importar demonstrativo Atos"}</button>
     {aberto&&<div style={{display:"grid",gap:12,marginTop:12}}>
-      <p>Fotografe o relatório Venda Bruta Diária, de uma vendedora e de um único mês. O custo real equivale a peças. A foto é processada temporariamente, sem armazenamento pelo aplicativo. A leitura usa serviço de IA com solicitação de retenção zero e pode consumir créditos.</p>
+      <p>Fotografe o relatório Venda Bruta Diária, de uma vendedora e de um único mês. O custo real equivale a peças. A leitura acontece no próprio celular, sem enviar a foto e sem consumir créditos de IA. Na primeira leitura, o navegador baixa o motor OCR e o idioma. Fotografe de frente, aproximando o cabeçalho e a tabela.</p>
       <label>Loja<select disabled={ocupado} value={loja} onChange={e=>{setLoja(e.target.value);invalidar();}}><option value="">Selecione a loja</option>{lojas.map(l=><option key={l.id} value={String(l.id)}>{l.nome}</option>)}</select></label>
       <div style={{display:"grid",gap:8}}>
         <strong>Fotografia</strong>
@@ -157,14 +153,14 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
         {etapaFoto&&<p role="status" aria-live="polite">{etapaFoto}</p>}
         {erro&&<p role="alert">{erro}</p>}
       </div>
-      <small>Se a leitura falhar, preencha manualmente. Não é necessário enviar novamente a mesma foto para corrigir um número.</small>
+      <small>Confira as datas, o código e os valores com a prévia da foto. Campos ilegíveis podem ser corrigidos manualmente.</small>
       <label>Competência<input type="month" value={mes} disabled={ocupado} onChange={e=>mudarIdentidade(e.target.value,numero)}/></label>
       <label>Nº Atos<input type="number" min="1" max="18" value={numero} disabled={ocupado} onChange={e=>mudarIdentidade(mes,e.target.value)}/></label>
       <button type="button" className="secondary-button" onClick={consultar} disabled={ocupado||!numero||!mes}>Identificar vendedora</button>
       {vinculo?.status==="conflito"?<p role="alert">Conflito de vínculo mensal. Não é possível importar até resolver o histórico.</p>:consultado&&<label>Vendedora do mês<select value={id} disabled={ocupado||!!vinculo?.usuario_id} onChange={e=>{setId(e.target.value);invalidar();}}><option value="">Confirme a titular do código</option>{candidatas.map(v=><option key={v.id} value={v.id}>{rotulo(v)}</option>)}</select></label>}
       {vinculo?.status==="sem_vinculo"&&<p>Sem vínculo no mês. Confirme a pessoa correta pelo nome; a associação mensal será registrada junto com os dados.</p>}
       {periodo&&<p>Período lido: {periodo}</p>}{aviso&&<p role="alert">{aviso}</p>}
-      <div style={{overflowX:"auto"}}><table><thead><tr><th>Data</th><th>Vendas</th><th>Peças</th><th>Valor (R$)</th><th></th></tr></thead><tbody>
+      <div style={{overflowX:"auto"}}><table style={{borderCollapse:"separate",borderSpacing:"8px 6px"}}><thead><tr><th>Data</th><th>Vendas</th><th>Peças</th><th>Valor (R$)</th><th></th></tr></thead><tbody>
       {linhas.map((l,i)=><tr key={i}><td><input aria-label={"Data "+(i+1)} type="date" value={l.data} disabled={ocupado} onChange={e=>editar(i,"data",e.target.value)}/></td><td><input aria-label={"Vendas "+(i+1)} type="number" min="0" step="1" value={l.vendas} disabled={ocupado} onChange={e=>editar(i,"vendas",e.target.value)} style={{width:70}}/></td><td><input aria-label={"Peças "+(i+1)} type="number" min="0" step="1" value={l.pecas} disabled={ocupado} onChange={e=>editar(i,"pecas",e.target.value)} style={{width:70}}/></td><td><input aria-label={"Valor "+(i+1)} type="number" min="0" step="0.01" value={l.faturamento_centavos===""?"":Number(l.faturamento_centavos)/100} disabled={ocupado} onChange={e=>editar(i,"faturamento_centavos",e.target.value===""?"":Math.round(Number(e.target.value)*100))} style={{width:100}}/></td><td><button type="button" disabled={ocupado} aria-label={"Remover linha "+(i+1)} onClick={()=>{setLinhas(prev=>prev.filter((_,j)=>j!==i));invalidar();}}>×</button></td></tr>)}
       </tbody></table></div>
       <button type="button" className="secondary-button" disabled={ocupado||linhas.length>=31} onClick={()=>{setLinhas(prev=>[...prev,vazio()]);invalidar();}}>Adicionar dia</button>
