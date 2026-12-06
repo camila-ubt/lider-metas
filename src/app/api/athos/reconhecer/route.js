@@ -8,11 +8,15 @@ function resposta(body, status=200) {
 }
 
 export async function POST(request) {
+  let etapa="AUTH";
   try {
     const token = request.headers.get("authorization")?.match(/^Bearer (.+)$/i)?.[1];
     if (!token) return resposta({erro:"Sessão necessária."},401);
-    const supabase = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY, {
+    const urlSupabase=process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const chaveSupabase=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    if (!urlSupabase || !chaveSupabase) return resposta({erro:"Configuração do Supabase ausente. (ATHOS_SUPABASE_CONFIG)"},503);
+    const supabase = createClient(urlSupabase,
+      chaveSupabase, {
       global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false},
     });
     const {data:auth,error:authErro} = await supabase.auth.getUser(token);
@@ -21,11 +25,13 @@ export async function POST(request) {
       .select("papel,ativo").eq("id",auth.user.id).maybeSingle();
     if (perfilErro || !perfil?.ativo || perfil.papel!=="admin") return resposta({erro:"Acesso restrito."},403);
 
+    etapa="CONFIG";
     const chave = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
     if (!chave) return resposta({erro:"Serviço de leitura não configurado na Vercel. (ATHOS_CONFIG)"},503);
     if (request.headers.get("content-type")!=="image/jpeg") return resposta({erro:"Formato inválido."},400);
     const limite=3_000_000;
     if (Number(request.headers.get("content-length"))>limite) return resposta({erro:"Foto muito grande."},413);
+    etapa="FOTO";
     const leitor=request.body?.getReader();
     if (!leitor) return resposta({erro:"Foto ausente."},400);
     const partes=[];let tamanho=0;
@@ -38,6 +44,7 @@ export async function POST(request) {
     }
     const foto=Buffer.concat(partes);
     if (foto.length<4 || foto[0]!==255 || foto[1]!==216) return resposta({erro:"Imagem JPEG inválida."},400);
+    etapa="GATEWAY";
     const resultado=await fetch("https://ai-gateway.vercel.sh/v1/chat/completions",{
       method:"POST",headers:{Authorization:"Bearer "+chave,"Content-Type":"application/json"},
       cache:"no-store",signal:AbortSignal.timeout(45000),
@@ -77,6 +84,7 @@ export async function POST(request) {
       console.warn("ATHOS reconhecimento", {diagnostico,status});
       return resposta({erro:mensagem+" ("+diagnostico+")"},502);
     }
+    etapa="RESPOSTA";
     const json=await resultado.json();
     let dados;
     try {dados=JSON.parse(json.choices?.[0]?.message?.content);} catch {return resposta({erro:"Leitura incompleta. Tente uma foto mais próxima."},422);}
@@ -89,7 +97,7 @@ export async function POST(request) {
       aviso:typeof dados.aviso==="string"?dados.aviso.slice(0,300):""});
   }catch(e){
     const timeout=e?.name==="TimeoutError"||e?.name==="AbortError";
-    const codigo=timeout?"ATHOS_TIMEOUT":"ATHOS_PROCESSAMENTO";
+    const codigo=timeout?"ATHOS_TIMEOUT":"ATHOS_PROCESSAMENTO_"+etapa;
     console.warn("ATHOS reconhecimento",{diagnostico:codigo});
     return resposta({erro:(timeout?"O serviço demorou demais para responder.":"Falha no processamento da leitura.")+" ("+codigo+") Nenhuma foto foi salva pelo aplicativo."},502);
   }
