@@ -26,7 +26,9 @@ export async function POST(request) {
     if (perfilErro || !perfil?.ativo || perfil.papel!=="admin") return resposta({erro:"Acesso restrito."},403);
 
     etapa="CONFIG";
-    const chave = process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN;
+    // Vercel Functions disponibiliza o token OIDC no cabeçalho da requisição.
+    // A variável de ambiente é utilizada em desenvolvimento e no build.
+    const chave = process.env.AI_GATEWAY_API_KEY || request.headers.get("x-vercel-oidc-token") || process.env.VERCEL_OIDC_TOKEN;
     if (!chave) return resposta({erro:"Serviço de leitura não configurado na Vercel. (ATHOS_CONFIG)"},503);
     if (request.headers.get("content-type")!=="image/jpeg") return resposta({erro:"Formato inválido."},400);
     const limite=3_000_000;
