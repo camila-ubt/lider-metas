@@ -54,7 +54,7 @@ export default function DesempenhoIndividual() {
         const perfis = new Map((p.data || []).filter(x => x.aprovado_em).map(x => [x.id, x]));
         setVendedoras((u.data || []).filter(x => perfis.has(x.id)).map(x => ({
           ...x, nome: perfis.get(x.id).nome || x.nome, ativo: x.ativo && perfis.get(x.id).ativo,
-        })).sort((a,b) => a.nome.localeCompare(b.nome, "pt-BR")));
+        })).sort((a,b) => (Number(a.numero_athos) || Infinity) - (Number(b.numero_athos) || Infinity) || a.nome.localeCompare(b.nome, "pt-BR")));
         setLojas(l.data || []);
         setAcesso("permitido");
       } catch (e) {
@@ -123,8 +123,8 @@ export default function DesempenhoIndividual() {
           </label>
           <label>Vendedora
             <select value={id} onChange={e => { setId(e.target.value); setDados(null); setErroDados(""); setCarregando(false); }}>
-              <option value="">Selecione pelo nome</option>
-              {visiveis.map(v => <option key={v.id} value={v.id}>{v.nome}{v.numero_athos != null ? " · Nº " + v.numero_athos : ""}{!v.ativo ? " · Inativa" : ""}</option>)}
+              <option value="">Selecione pelo número e nome</option>
+              {visiveis.map(v => <option key={v.id} value={v.id}>{v.numero_athos != null ? String(v.numero_athos).padStart(2, "0") + " — " : ""}{v.nome}{!v.ativo ? " · Inativa" : ""}</option>)}
             </select>
           </label>
           <label>Mês<input type="month" value={mes} onChange={e => { if (e.target.value) setMes(e.target.value); }} /></label>
