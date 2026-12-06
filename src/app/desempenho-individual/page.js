@@ -120,7 +120,7 @@ export default function DesempenhoIndividual() {
   const formatarPA = (p,v) => v > 0 ? (p/v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
 
   return (
-    <main style={{ maxWidth: 900, margin: "auto", padding: "20px 16px" }}>
+    <main className="desempenho-individual" style={{ maxWidth: 900, margin: "auto", padding: "20px 16px" }}>
       <Link href="/">← Voltar ao Líder Metas</Link>
       <h1>Desempenho individual</h1>
       <p>Histórico individual · Atos e Cálculo PA</p>
@@ -159,8 +159,9 @@ export default function DesempenhoIndividual() {
               <div>PA acumulado<br/><strong>{formatarPA(pecas,vendas)}</strong></div>
               <div>Dias com lançamento<br/><strong>{diasComRegistro}</strong></div>
             </div>
-            <h3>Histórico diário</h3>
-            <div style={{ overflowX: "auto" }}>
+            <h3>Histórico diário · Cálculo PA</h3>
+            <p className="muted">Inclui dias lançados sem vendas.</p>
+            <div className="di-tabela" role="region" aria-label="Histórico diário PA" tabIndex={0}>
               <table><thead><tr><th>Data</th><th>Loja</th><th>Vendas</th><th>Peças</th><th>PA</th></tr></thead>
               <tbody>{resultado.dias.flatMap(d => linhas.filter(l => l.dia_id === d.id).map(l =>
                 <tr key={d.id + "-" + l.loja_id}><td>{d.data.split("-").reverse().join("/")}</td><td>{lojas.find(x => String(x.id) === String(l.loja_id))?.codigo || l.loja_id}</td><td>{l.vendas}</td><td>{l.pecas}</td><td>{formatarPA(l.pecas,l.vendas)}</td></tr>
@@ -176,8 +177,9 @@ export default function DesempenhoIndividual() {
                 <div>PA no Atos<br/><strong>{formatarPA(pecasAtos,vendasAtos)}</strong></div>
                 <div>Vendas / peças<br/><strong>{vendasAtos} / {pecasAtos}</strong></div>
               </div>
-              <p>Comparação dos dias importados, não necessariamente do mês completo.</p>
-              <div style={{overflowX:"auto"}}><table><thead><tr><th>Data</th><th>Loja</th><th>Valor</th><th>Vendas</th><th>Peças</th><th>Conferência PA</th></tr></thead><tbody>
+              <p className="muted">{new Set(importados.map(l=>l.data)).size} dias importados · {importados.filter(l=>{const p=paPorDiaLoja.get(l.data+"-"+l.loja_id);return p&&Number(p.vendas)===Number(l.vendas)&&Number(p.pecas)===Number(l.pecas);}).length} de {importados.length} registros conferem com o PA.</p>
+              <p className="muted">Comparação restrita aos registros importados.</p>
+              <div className="di-tabela" role="region" aria-label="Demonstrativos Atos" tabIndex={0}><table><thead><tr><th>Data</th><th>Loja</th><th>Valor</th><th>Vendas</th><th>Peças</th><th>Conferência PA</th></tr></thead><tbody>
                 {importados.map(l=>{const p=paPorDiaLoja.get(l.data+"-"+l.loja_id);return <tr key={l.data+"-"+l.loja_id}>
                   <td>{l.data.split("-").reverse().join("/")}</td><td>{lojas.find(x=>String(x.id)===String(l.loja_id))?.codigo||l.loja_id}</td><td>{moeda(l.faturamento_centavos)}</td><td>{l.vendas}</td><td>{l.pecas}</td><td>{!p?"Sem lançamento PA":Number(p.vendas)===Number(l.vendas)&&Number(p.pecas)===Number(l.pecas)?"Confere":"Divergente: PA "+p.vendas+" vendas / "+p.pecas+" peças"}</td></tr>;})}
               </tbody></table></div>
@@ -186,6 +188,21 @@ export default function DesempenhoIndividual() {
           </section>}
         </section>}
       </>}
+      <style jsx global>{`
+        .desempenho-individual .panel { min-width: 0; }
+        .desempenho-individual h3 { font-weight: 650; margin: 20px 0 8px; }
+        .desempenho-individual .di-tabela { max-width: 100%; overflow-x: auto; margin: 10px 0 18px; border: 1px solid rgba(128,128,128,.25); border-radius: 10px; }
+        .desempenho-individual .di-tabela table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
+        .desempenho-individual .di-tabela th, .desempenho-individual .di-tabela td { padding: 10px 12px; white-space: nowrap; text-align: right; border-bottom: 1px solid rgba(128,128,128,.2); }
+        .desempenho-individual .di-tabela th { font-size: .78rem; background: rgba(128,128,128,.08); }
+        .desempenho-individual .di-tabela th:first-child, .desempenho-individual .di-tabela td:first-child, .desempenho-individual .di-tabela th:nth-child(2), .desempenho-individual .di-tabela td:nth-child(2) { text-align: left; }
+        .desempenho-individual .di-tabela tr:last-child td { border-bottom: 0; }
+        @media (max-width: 560px) {
+          .desempenho-individual .di-tabela th, .desempenho-individual .di-tabela td { padding: 8px; }
+          .desempenho-individual .di-tabela table { font-size: .78rem; }
+          .desempenho-individual .di-tabela th { font-size: .74rem; }
+        }
+      `}</style>
     </main>
   );
 }
