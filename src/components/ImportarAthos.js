@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useRef,useState} from "react";
+import {lerCsvDemonstrativo} from "@/lib/athos/importar-csv.mjs";
 
 const vazio=()=>({data:"",vendas:"",pecas:"",faturamento_centavos:""});
 const money=c=>(Number(c)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -28,6 +29,9 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
   const [previa,setPrevia]=useState("");
   const [etapaFoto,setEtapaFoto]=useState("");
   const [textoOCR,setTextoOCR]=useState("");
+  const csvRef=useRef(null);
+  const [textoCsv,setTextoCsv]=useState("");
+  const [mostrarCsv,setMostrarCsv]=useState(false);
   const cameraRef=useRef(null);
   const galeriaRef=useRef(null);
   const bloqueioFoto=useRef(false);
@@ -72,6 +76,37 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
     if(cameraRef.current)cameraRef.current.value="";
     if(galeriaRef.current)galeriaRef.current.value="";
   }
+  async function carregarCsv(texto){
+    if(bloqueioFoto.current)return;
+    bloqueioFoto.current=true;
+    setOcupado(true);setErro("");setSucesso("");setAviso("");setLinhas([]);setTotais(null);setDiasEsperados("");setPeriodo("");setId("");setConsultado("");setVinculo(null);setNumero("");setOrigemFoto(true);setEditarReferencia(false);limparFoto();invalidar();
+    try{
+      const d=lerCsvDemonstrativo(texto);
+      const encontrada=d.loja?lojas.find(l=>String(l.codigo).toUpperCase()===d.loja):null;
+      if(d.loja&&!encontrada)throw Error("Loja "+d.loja+" não encontrada. Confira o código cadastrado.");
+      if(encontrada)setLoja(String(encontrada.id));
+      const m=d.inicio.slice(0,7),n=d.numero_athos?String(d.numero_athos):"";
+      setMes(m);setNumero(n);setLinhas(d.linhas);setTotais(d.total);setDiasEsperados(d.diasEsperados);
+      setPeriodo(d.inicio+" a "+d.fim);
+      setAviso([d.formato==="atos"?"CSV original do Atos: lucro e margem descartados. Confira a loja e o número da vendedora.":"CSV convertido: confira a loja e a vendedora.",!d.total?"O arquivo não possui TOTAL. Informe os totais do demonstrativo na conferência para liberar o salvamento.":"",d.formato==="atos"&&!d.periodoOriginal?"Período inferido pelas datas presentes no arquivo. Confirme a competência.":""].filter(Boolean).join(" "));
+      setEtapaFoto("CSV carregado: "+d.linhas.length+" dias. "+(d.total?"Totais conferidos.":"Falta conferir o total original."));
+      setTextoCsv("");setMostrarCsv(false);
+      if(n)await buscar(m,n);
+    }catch(e){setErro(e.message||"Falha ao importar CSV.");}
+    finally{bloqueioFoto.current=false;setOcupado(false);}
+  }
+  async function escolherCsv(e){
+    const f=e.currentTarget.files?.[0];e.currentTarget.value="";
+    if(!f)return;
+    if(f.size>300000){setErro("Arquivo CSV muito grande.");return;}
+    try{
+      const bytes=await f.arrayBuffer();
+      let texto;
+      try{texto=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
+      catch{texto=new TextDecoder("windows-1252").decode(bytes);}
+      await carregarCsv(texto);
+    }catch{setErro("Não foi possível abrir o CSV.");}
+  }
   async function lerFoto(){
     if(!arquivo||bloqueioFoto.current)return;
     bloqueioFoto.current=true;
@@ -106,12 +141,23 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
   }
   function editar(i,k,v){setLinhas(prev=>prev.map((l,j)=>i===j?{...l,[k]:v}:l));invalidar();}
   return <section className="panel" style={{marginBottom:16}}>
-    <button type="button" className="primary-button" disabled={ocupado} onClick={()=>{if(aberto){limparFoto();setLinhas([]);setTotais(null);setDiasEsperados("");setOrigemFoto(false);setEditarReferencia(false);setConferido(false);setId("");setConsultado("");setVinculo(null);setAviso("");setErro("");setPeriodo("");}setAberto(v=>!v);}} aria-expanded={aberto}> {aberto?"Fechar importação":"Importar demonstrativo Atos"}</button>
+    <button type="button" className="primary-button" disabled={ocupado} onClick={()=>{if(aberto){setTextoCsv("");setMostrarCsv(false);limparFoto();setLinhas([]);setTotais(null);setDiasEsperados("");setOrigemFoto(false);setEditarReferencia(false);setConferido(false);setId("");setConsultado("");setVinculo(null);setAviso("");setErro("");setPeriodo("");}setAberto(v=>!v);}} aria-expanded={aberto}> {aberto?"Fechar importação":"Importar demonstrativo Atos"}</button>
     {aberto&&<div style={{display:"grid",gap:12,marginTop:12}}>
       <p>Fotografe o relatório Venda Bruta Diária, de uma vendedora e de um único mês. O custo real equivale a peças. A leitura acontece no próprio celular, sem enviar a foto e sem consumir créditos de IA. Na primeira leitura, o navegador baixa o motor OCR e o idioma. Fotografe de frente, aproximando o cabeçalho e a tabela.</p>
       <label>Loja<select disabled={ocupado} value={loja} onChange={e=>{setLoja(e.target.value);invalidar();}}><option value="">Selecione a loja</option>{lojas.map(l=><option key={l.id} value={String(l.id)}>{l.nome}</option>)}</select></label>
+      <div style={{display:"grid",gap:8,border:"1px solid #aaa5",borderRadius:12,padding:12}}>
+        <strong>Importar CSV</strong>
+        <small>Use o arquivo convertido pelo ChatGPT ou a exportação original do Atos (Venda Bruta Diária, uma vendedora e um mês).</small>
+        <input ref={csvRef} type="file" accept=".csv,.txt,text/csv,text/plain" hidden onChange={escolherCsv}/>
+        <button type="button" className="primary-button" disabled={ocupado} onClick={()=>csvRef.current?.click()}>Escolher arquivo CSV</button>
+        <button type="button" className="secondary-button" disabled={ocupado} onClick={()=>setMostrarCsv(v=>!v)}>{mostrarCsv?"Fechar":"Colar CSV do ChatGPT"}</button>
+        {mostrarCsv&&<>
+          <textarea value={textoCsv} onChange={e=>setTextoCsv(e.target.value)} rows={5} placeholder="Cole aqui o conteúdo do CSV" disabled={ocupado}/>
+          <button type="button" className="primary-button" disabled={ocupado||!textoCsv.trim()} onClick={()=>carregarCsv(textoCsv)}>Importar texto</button>
+        </>}
+      </div>
       <div style={{display:"grid",gap:8}}>
-        <strong>Fotografia</strong>
+        <strong>Fotografia (OCR local)</strong>
         <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
           <button type="button" className="secondary-button" disabled={ocupado||!loja} onClick={()=>{if(cameraRef.current){cameraRef.current.value="";cameraRef.current.click();}}}>Tirar foto</button>
           <button type="button" className="secondary-button" disabled={ocupado||!loja} onClick={()=>{if(galeriaRef.current){galeriaRef.current.value="";galeriaRef.current.click();}}}>Escolher da galeria</button>
@@ -147,7 +193,7 @@ export default function ImportarAthos({supabase,vendedoras,lojas,mesInicial,onSa
         {!integridadeFoto&&<p role="alert">Importação incompleta: os totais ou a quantidade de dias não conferem. O salvamento fica bloqueado até a conferência.</p>}
         <button type="button" className="secondary-button" disabled={ocupado} onClick={()=>setEditarReferencia(v=>!v)}>{editarReferencia?"Fechar conferência":"Conferir totais do relatório"}</button>
         {editarReferencia&&<>
-          <small>Corrija somente os valores de referência que aparecem na linha TOTAL da fotografia.</small>
+          <small>Informe ou corrija somente os valores de referência que aparecem na linha TOTAL do demonstrativo.</small>
           <label>Dias no relatório<input type="number" min="1" max="31" step="1" value={diasEsperados} disabled={ocupado} onChange={e=>{setDiasEsperados(e.target.value);invalidar();}}/></label>
           <label>Total de vendas<input type="number" min="0" step="1" value={totais?.vendas??""} disabled={ocupado} onChange={e=>{setTotais(t=>({...t,vendas:e.target.value}));invalidar();}}/></label>
           <label>Total de peças<input type="number" min="0" step="1" value={totais?.pecas??""} disabled={ocupado} onChange={e=>{setTotais(t=>({...t,pecas:e.target.value}));invalidar();}}/></label>
