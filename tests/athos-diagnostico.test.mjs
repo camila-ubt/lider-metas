@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {diagnosticarEquipe} from "../src/lib/athos/diagnostico.mjs";
+import {diagnosticarEquipe,resumirDiagnostico} from "../src/lib/athos/diagnostico.mjs";
 const pessoa=id=>({id,nome:id});
 const linhas=(id,pecas=8,valor=40000,dias=5,vendas=4,offset=0)=>Array.from({length:dias},(_,i)=>({usuario_id:id,loja_id:1,data:"2026-11-"+String(i+1+offset).padStart(2,"0"),vendas,pecas,faturamento_centavos:valor}));
 const rodar=(a,p=a,loja="1",vs=[pessoa("a")])=>diagnosticarEquipe(vs,a,p,loja)[0];
@@ -53,4 +53,25 @@ test("evolução compara PA, volume e ticket, sem reduzir avaliação à queda d
 test("queda de faturamento e volume é identificada mesmo com PA crescente",()=>{
  const a=[...linhas("a",12,60000,5,6),...linhas("a",10,30000,5,4,10)];
  const d=rodar(a);assert.equal(d.titulo,"Faturamento diário em queda");assert.equal(d.tendencia.indicadores.find(x=>x.chave==="pa").estado,"subiu");
+});
+
+test("resumo explica melhora do faturamento apesar de queda do ticket",()=>{
+ const a=[...linhas("a",6,32616,5,3),...linhas("a",9,43342,5,5,10)];
+ const d=rodar(a);const s=resumirDiagnostico(d);
+ assert.equal(s.titulo,"Faturamento por dia aumentou");
+ assert.equal(s.leitura.includes("Fez mais vendas"),true);
+ assert.equal(s.leitura.includes("diminuiu"),true);
+ assert.equal(s.acao.includes("maior valor"),true);
+});
+test("prioridade de baixo ticket é explicada sem fórmulas",()=>{
+ const a=[...linhas("a",12,20000),...pares];const s=resumirDiagnostico(rodar(a,a,"1",vs));
+ assert.equal(s.titulo,"O valor de cada venda está baixo");
+ assert.equal(s.acao.includes("maior valor"),true);
+});
+test("não confundir falta de referência com resultado ruim",()=>{
+ const s=resumirDiagnostico(rodar(linhas("a")));
+ assert.equal(s.leitura.includes("Não há dados comparáveis suficientes"),true);
+});
+test("sem dados não inventa tendência",()=>{
+ const s=resumirDiagnostico(rodar([]));assert.equal(s.titulo,"Sem demonstrativo");assert.equal(s.evolucao,"");
 });
