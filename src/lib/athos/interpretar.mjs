@@ -34,6 +34,8 @@ export function interpretarAthos(texto){
   const numero=limpo.match(/\busu[aá]rio\s*[:;]?\s*(\d{1,2})\b/i);
   const codigo=numero?Number(numero[1]):null;
   const relatorio=/venda\s+bruta\s+diaria/i.test(limpo);
+  const diasMatch=limpo.match(/\b(\d{1,2})\s*dias\b/i);
+  const diasEsperados=diasMatch&&Number(diasMatch[1])>=1&&Number(diasMatch[1])<=31?Number(diasMatch[1]):null;
   let emTabela=false;
   for(const original of limpo.split(/\r?\n/)){
     const linha=original.replace(/[|]/g," ").trim();
@@ -65,7 +67,7 @@ export function interpretarAthos(texto){
   if(linhas.some(l=>Object.values(l).some(v=>v==null)))avisos.push("Há campos ilegíveis; preencha-os conferindo a foto.");
   if(!total||Object.values(total).some(v=>v==null))avisos.push("Total não reconhecido por completo; confira o original.");
   if(new Set(linhas.map(l=>l.data)).size!==linhas.length)avisos.push("Datas repetidas; confira a leitura.");
-  return {numero_athos:codigo>=1&&codigo<=18?codigo:null,inicio,fim,linhas,total,aviso:avisos.join(" ")};
+  return {numero_athos:codigo>=1&&codigo<=18?codigo:null,inicio,fim,linhas,total,diasEsperados,aviso:avisos.join(" ")};
 }
 
 // A leitura de texto pode separar as colunas em blocos distintos.
@@ -91,6 +93,36 @@ export function qualidadeAthos(d){
   const completas=d.linhas.filter(l=>l.vendas!=null&&l.pecas!=null&&l.faturamento_centavos!=null&&l.pecas>=l.vendas);
   const unicas=new Set(completas.map(l=>l.data)).size;
   const soma=completas.reduce((s,l)=>({vendas:s.vendas+l.vendas,pecas:s.pecas+l.pecas,faturamento_centavos:s.faturamento_centavos+l.faturamento_centavos}),{vendas:0,pecas:0,faturamento_centavos:0});
-  const confere=unicas>0&&completas.length===d.linhas.length&&unicas===completas.length&&d.total&&Object.keys(soma).every(k=>d.total[k]===soma[k]);
+  const confere=unicas>0&&(!d.diasEsperados||unicas===d.diasEsperados)&&completas.length===d.linhas.length&&unicas===completas.length&&d.total&&Object.keys(soma).every(k=>d.total[k]===soma[k]);
   return {pontuacao:(confere?100000:0)+unicas*100+(d.linhas.length-completas.length)*2+(d.numero_athos?1:0)+(d.inicio&&d.fim?2:0),confere:!!confere,completas:unicas};
+}
+
+/** Combina leituras de regiões sobrepostas. Nunca soma duplicatas nem inventa campos.
+ * Divergência entre leituras completas é deixada em branco para conferência.
+ */
+export function combinarLeituras(leituras){
+  const ordenadas=[...leituras].sort((a,b)=>qualidadeAthos(b).pontuacao-qualidadeAthos(a).pontuacao);
+  const base=ordenadas[0]||interpretarAthos("");
+  const unico=vs=>{const s=[...new Set(vs.filter(v=>v!=null))];return s.length===1?s[0]:null;};
+  const inicio=unico(leituras.map(d=>d.inicio)),fim=unico(leituras.map(d=>d.fim));
+  const numero_athos=unico(leituras.map(d=>d.numero_athos));
+  const diasEsperados=unico(leituras.map(d=>d.diasEsperados));
+  const campos=["vendas","pecas","faturamento_centavos"];
+  const totais=leituras.map(d=>d.total).filter(Boolean);
+  const total=totais.length?Object.fromEntries(campos.map(k=>[k,unico(totais.map(t=>t[k]))])):null;
+  const mapa=new Map();
+  for(const d of leituras)for(const l of d.linhas){
+    if((inicio&&l.data<inicio)||(fim&&l.data>fim))continue;
+    if(!mapa.has(l.data))mapa.set(l.data,[]);
+    mapa.get(l.data).push(l);
+  }
+  const linhas=[...mapa].sort(([a],[b])=>a.localeCompare(b)).map(([data,ls])=>({data,...Object.fromEntries(campos.map(k=>[k,unico(ls.map(l=>l[k]))]))}));
+  const d={...base,numero_athos,inicio,fim,diasEsperados,linhas,total};
+  const avisos=[];
+  if(!numero_athos)avisos.push("Confira o número Atos.");
+  if(!inicio||!fim)avisos.push("Confira o período.");
+  if(linhas.some(l=>campos.some(k=>l[k]==null)))avisos.push("Campos ilegíveis ou conflitantes entre as leituras.");
+  if(diasEsperados&&linhas.length!==diasEsperados)avisos.push("A foto informa "+diasEsperados+" dias, mas foram identificados "+linhas.length+".");
+  if(!qualidadeAthos(d).confere)avisos.push("A leitura ainda não confere com o total do relatório.");
+  return {...d,aviso:avisos.join(" ")};
 }
