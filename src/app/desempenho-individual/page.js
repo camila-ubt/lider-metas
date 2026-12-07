@@ -116,6 +116,10 @@ export default function DesempenhoIndividual() {
   const valorAtos = importados.reduce((s,l)=>s+Number(l.faturamento_centavos),0);
   const diasPorId = new Map((resultado?.dias||[]).map(d=>[d.id,d.data]));
   const paPorDiaLoja = new Map(linhas.map(l=>[diasPorId.get(l.dia_id)+"-"+l.loja_id,l]));
+  const divergencias = importados.flatMap(l=>{
+    const p=paPorDiaLoja.get(l.data+"-"+l.loja_id);
+    return !p||Number(p.vendas)!==Number(l.vendas)||Number(p.pecas)!==Number(l.pecas)?[{atos:l,pa:p}]:[];
+  });
   const moeda = v=>(v/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
   const formatarPA = (p,v) => v > 0 ? (p/v).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "—";
 
@@ -159,14 +163,16 @@ export default function DesempenhoIndividual() {
               <div>PA acumulado<br/><strong>{formatarPA(pecas,vendas)}</strong></div>
               <div>Dias com lançamento<br/><strong>{diasComRegistro}</strong></div>
             </div>
-            <h3>Histórico diário · Cálculo PA</h3>
-            <p className="muted">Inclui dias lançados sem vendas.</p>
+            <details className="di-detalhes" key={"pa-"+id+"-"+mes+"-"+lojaId}>
+              <summary>Histórico diário · Cálculo PA</summary>
+              <p className="muted">Inclui dias lançados sem vendas.</p>
             <div className="di-tabela" role="region" aria-label="Histórico diário PA" tabIndex={0}>
               <table><thead><tr><th>Data</th><th>Loja</th><th>Vendas</th><th>Peças</th><th>PA</th></tr></thead>
               <tbody>{resultado.dias.flatMap(d => linhas.filter(l => l.dia_id === d.id).map(l =>
                 <tr key={d.id + "-" + l.loja_id}><td>{d.data.split("-").reverse().join("/")}</td><td>{lojas.find(x => String(x.id) === String(l.loja_id))?.codigo || l.loja_id}</td><td>{l.vendas}</td><td>{l.pecas}</td><td>{formatarPA(l.pecas,l.vendas)}</td></tr>
               ))}</tbody></table>
             </div>
+            </details>
           </> : <p>Nenhum lançamento encontrado para esta seleção.</p>)}
           {!carregando && !erroDados && resultado && <section>
             <h3>Demonstrativos Atos</h3>
@@ -177,13 +183,36 @@ export default function DesempenhoIndividual() {
                 <div>PA no Atos<br/><strong>{formatarPA(pecasAtos,vendasAtos)}</strong></div>
                 <div>Vendas / peças<br/><strong>{vendasAtos} / {pecasAtos}</strong></div>
               </div>
-              <p className="muted">{new Set(importados.map(l=>l.data)).size} dias importados · {importados.filter(l=>{const p=paPorDiaLoja.get(l.data+"-"+l.loja_id);return p&&Number(p.vendas)===Number(l.vendas)&&Number(p.pecas)===Number(l.pecas);}).length} de {importados.length} registros conferem com o PA.</p>
-              <p className="muted">Comparação restrita aos registros importados.</p>
-              <div className="di-tabela" role="region" aria-label="Demonstrativos Atos" tabIndex={0}><table><thead><tr><th>Data</th><th>Loja</th><th>Valor</th><th>Vendas</th><th>Peças</th><th>Conferência PA</th></tr></thead><tbody>
-                {importados.map(l=>{const p=paPorDiaLoja.get(l.data+"-"+l.loja_id);return <tr key={l.data+"-"+l.loja_id}>
-                  <td>{l.data.split("-").reverse().join("/")}</td><td>{lojas.find(x=>String(x.id)===String(l.loja_id))?.codigo||l.loja_id}</td><td>{moeda(l.faturamento_centavos)}</td><td>{l.vendas}</td><td>{l.pecas}</td><td>{!p?"Sem lançamento PA":Number(p.vendas)===Number(l.vendas)&&Number(p.pecas)===Number(l.pecas)?"Confere":"Divergente: PA "+p.vendas+" vendas / "+p.pecas+" peças"}</td></tr>;})}
-              </tbody></table></div>
-            </>:<p>Nenhum demonstrativo Atos importado para esta seleção.</p>}
+              <section className="di-conferencia" aria-label="Conferência com o PA">
+                <h3>Conferência com o PA</h3>
+                {divergencias.length===0?
+                  <div className="di-status di-ok" role="status">
+                    <strong>✓ Tudo OK</strong>
+                    <small>{importados.length} de {importados.length} registros importados conferem.</small>
+                  </div>:
+                  <details className="di-detalhes di-status di-alerta" key={"div-"+id+"-"+mes+"-"+lojaId+"-"+revisao}>
+                    <summary><strong>{divergencias.length} {divergencias.length===1?"divergência":"divergências"} · Conferir</strong></summary>
+                    <small>{importados.length-divergencias.length} de {importados.length} registros importados conferem.</small>
+                    <div className="di-divergencias">
+                      {divergencias.map(({atos:l,pa:p})=><article className="di-divergencia" key={l.data+"-"+l.loja_id}>
+                        <strong>{l.data.split("-").reverse().join("/")} · {lojas.find(x=>String(x.id)===String(l.loja_id))?.codigo||l.loja_id}</strong>
+                        <small>{!p?"Sem lançamento no PA":[Number(p.vendas)!==Number(l.vendas)?"Vendas":null,Number(p.pecas)!==Number(l.pecas)?"Peças":null].filter(Boolean).join(" e ")+" divergentes"}</small>
+                        <div className="di-comparacao">
+                          <div><small>Atos</small><span>{l.vendas} vendas · {l.pecas} peças</span></div>
+                          <div><small>Cálculo PA</small><span>{p?p.vendas+" vendas · "+p.pecas+" peças":"Sem lançamento"}</span></div>
+                        </div>
+                      </article>)}
+                    </div>
+                  </details>}
+                <small className="muted">Conferência dos registros importados, não do mês inteiro.</small>
+              </section>
+              <details className="di-detalhes" key={"atos-"+id+"-"+mes+"-"+lojaId}>
+                <summary>Histórico diário · Atos</summary>
+                <div className="di-tabela" role="region" aria-label="Demonstrativos Atos" tabIndex={0}><table><thead><tr><th>Data</th><th>Loja</th><th>Valor</th><th>Vendas</th><th>Peças</th></tr></thead><tbody>
+                  {importados.map(l=><tr key={l.data+"-"+l.loja_id}><td>{l.data.split("-").reverse().join("/")}</td><td>{lojas.find(x=>String(x.id)===String(l.loja_id))?.codigo||l.loja_id}</td><td>{moeda(l.faturamento_centavos)}</td><td>{l.vendas}</td><td>{l.pecas}</td></tr>)}
+                </tbody></table></div>
+              </details>
+            </>:<p className="muted">Conferência pendente · Nenhum demonstrativo Atos importado para esta seleção.</p>}
             <p>A conferência não modifica os lançamentos do PA nem as métricas gerais.</p>
           </section>}
         </section>}
@@ -191,6 +220,18 @@ export default function DesempenhoIndividual() {
       <style jsx global>{`
         .desempenho-individual .panel { min-width: 0; }
         .desempenho-individual h3 { font-weight: 650; margin: 20px 0 8px; }
+        .desempenho-individual .di-detalhes { margin: 12px 0; border: 1px solid rgba(128,128,128,.25); border-radius: 10px; padding: 12px; }
+        .desempenho-individual .di-detalhes summary { cursor: pointer; font-weight: 600; }
+        .desempenho-individual .di-conferencia { margin: 16px 0; }
+        .desempenho-individual .di-status { padding: 12px; border-radius: 10px; margin: 8px 0; border: 1px solid; }
+        .desempenho-individual .di-status small { display: block; margin-top: 4px; }
+        .desempenho-individual .di-ok { border-color: #24834e; }
+        .desempenho-individual .di-ok strong { color: #24834e; }
+        .desempenho-individual .di-alerta { border-color: #c68020; }
+        .desempenho-individual .di-divergencias { display: grid; gap: 10px; margin-top: 12px; }
+        .desempenho-individual .di-divergencia { padding: 10px; border: 1px solid rgba(128,128,128,.25); border-radius: 8px; }
+        .desempenho-individual .di-comparacao { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin-top: 6px; font-size: .85rem; }
+        .desempenho-individual .di-comparacao span { display: block; font-variant-numeric: tabular-nums; }
         .desempenho-individual .di-tabela { max-width: 100%; overflow-x: auto; margin: 10px 0 18px; border: 1px solid rgba(128,128,128,.25); border-radius: 10px; }
         .desempenho-individual .di-tabela table { width: 100%; border-collapse: collapse; font-size: .85rem; font-variant-numeric: tabular-nums; }
         .desempenho-individual .di-tabela th, .desempenho-individual .di-tabela td { padding: 10px 12px; white-space: nowrap; text-align: right; border-bottom: 1px solid rgba(128,128,128,.2); }
