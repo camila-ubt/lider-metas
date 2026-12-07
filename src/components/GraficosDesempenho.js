@@ -18,7 +18,7 @@ function formatar(valor,metrica){
 }
 function nome(v){return (v.numero_athos!=null?String(v.numero_athos).padStart(2,"0")+" — ":"")+v.nome;}
 
-export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,revisao,onSelecionar}){
+export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,revisao,situacoes,onSelecionar}){
   const [metrica,setMetrica]=useState("faturamento");
   const [metricaDiaria,setMetricaDiaria]=useState("pa");
   const [consulta,setConsulta]=useState(null);
@@ -57,6 +57,20 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
   const max=Math.max(metrica==="pa"?2.2:0,...ranking.map(v=>v[metrica]),1);
   const selecionada=equipe.find(v=>v.id===id);
   const evolucao=useMemo(()=>evolucaoAtos((atual||[]).filter(l=>l.usuario_id===id),mes),[atual,id,mes]);
+  const situacoesPorData=useMemo(()=>new Map((situacoes||[]).map(d=>[d.data,d.situacao])),[situacoes]);
+  const rotulosSituacao={trabalhado:"Trabalhado",nao_trabalhou:"Não trabalhou",folga:"Folga",falta:"Falta",atestado:"Atestado",ferias:"Férias"};
+  const diasNaoTrabalhados=(situacoes||[]).filter(d=>["nao_trabalhou","folga","falta","atestado","ferias"].includes(d.situacao)).length;
+  function detalheDia({active,label}){
+    if(!active||label==null)return null;
+    const dia=evolucao.find(d=>d.dia===String(label));
+    if(!dia)return null;
+    const situacao=situacoesPorData.get(dia.data);
+    const valor=dia[metricaDiaria];
+    return <div className="di-tooltip"><strong>{dia.dia}/{mes.slice(5)}</strong>
+      {valor!=null?<span>{metricas[metricaDiaria].nome}: {formatar(valor,metricaDiaria)}</span>:<span>{dia.vendas===0&&(metricaDiaria==="pa"||metricaDiaria==="ticket")?"Sem vendas · indicador indefinido":"Sem valor importado do Atos"}</span>}
+      <small>PA: {situacao?(rotulosSituacao[situacao]||situacao):situacoes===null?"Situação indisponível":"Sem registro"}</small>
+    </div>;
+  }
   return <section className="panel di-graficos" style={{marginTop:16,minWidth:0}}>
     <h2>Comparativo de vendedoras</h2>
     <p className="muted">Dados importados do Atos · mês, loja e status selecionados.</p>
@@ -81,12 +95,13 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
             <CartesianGrid strokeDasharray="3 3" opacity={0.3}/>
             <XAxis dataKey="dia" tick={{fontSize:11}} interval="preserveStartEnd" minTickGap={16}/>
             <YAxis width={metricaDiaria==="faturamento"||metricaDiaria==="ticket"?68:38} tick={{fontSize:10}} tickFormatter={v=>Number(v).toLocaleString("pt-BR",{maximumFractionDigits:1})} domain={metricaDiaria==="pa"?[0,max=>Math.max(max,2.4)]:[0,"auto"]}/>
-            <Tooltip labelFormatter={v=>v+"/"+mes.slice(5)} formatter={v=>[formatar(v,metricaDiaria),metricas[metricaDiaria].nome]}/>
+            <Tooltip filterNull={false} content={detalheDia}/>
             {metricaDiaria==="pa"&&<ReferenceLine y={2.2} stroke="#25834e" strokeDasharray="5 4" label={{value:"2,20",position:"insideTopRight",fontSize:11}}/>}
-            <Line type="linear" dataKey={metricaDiaria} stroke="#7951b4" strokeWidth={2.5} dot={{r:3}} connectNulls={false} isAnimationActive={false}/>
+            <Line type="linear" dataKey={metricaDiaria} stroke="#7951b4" strokeWidth={2.5} dot={{r:2.5}} connectNulls={true} isAnimationActive={false}/>
           </LineChart></ResponsiveContainer>
         </div>
-        <small className="muted">Dias sem registro ficam em branco, não em zero. Toque nos pontos para ver os valores.</small>
+        <small className="muted">A linha conecta apenas valores registrados. Não representa vendas nos dias intermediários. Toque no gráfico para conferir o valor e a situação registrada no PA.</small>
+        {situacoes!==null&&<p className="muted" style={{fontSize:".8rem",marginTop:8}}>{diasNaoTrabalhados} {diasNaoTrabalhados===1?"dia não trabalhado registrado":"dias não trabalhados registrados"} no PA, no mês (todas as lojas).</p>}
       </>}
     </>}
     <style jsx global>{`
@@ -99,6 +114,7 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
       .di-graficos .di-trilho{display:block;position:relative;height:12px;background:rgba(128,128,128,.16);border-radius:5px}
       .di-graficos .di-preenchimento{display:block;height:100%;border-radius:5px}
       .di-graficos .di-referencia{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed #25834e}
+      .di-graficos .di-tooltip{display:grid;gap:4px;padding:9px 12px;border-radius:8px;background:var(--surface,#fff);color:var(--text,#24212b);border:1px solid rgba(128,128,128,.4);font-size:.85rem;box-shadow:0 2px 8px #0001}
       .di-graficos small{font-size:.75rem}
     `}</style>
   </section>;
