@@ -58,6 +58,11 @@ export function interpretarAthos(texto){
     // Uma linha com data e as três colunas é válida mesmo se o título não foi lido.
     if(!emTabela&&!relatorio&&!semana.test(linha)&&valores.vendas==null)continue;
     if(!data){avisos.push("Data ilegível.");continue;}
+    const diaLido=linha.match(semana)?.[0]?.toLowerCase();
+    if(diaLido&&["domingo","segunda","terca","quarta","quinta","sexta","sabado"][new Date(data+"T12:00:00Z").getUTCDay()]!==diaLido){
+      avisos.push("Data incompatível com o dia da semana; confira a leitura.");
+      continue;
+    }
     linhas.push({data,...valores});
   }
   if(!relatorio)avisos.push("Título do relatório não reconhecido; confira se é Venda Bruta Diária.");
