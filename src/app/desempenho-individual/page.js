@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import ImportarAthos from "@/components/ImportarAthos";
+import GraficosDesempenho from "@/components/GraficosDesempenho";
 
 function mesAtual() {
   const partes = new Intl.DateTimeFormat("en-CA", {
@@ -151,6 +152,7 @@ export default function DesempenhoIndividual() {
             <option value="">Todas as lojas</option>{lojas.map(l => <option key={l.id} value={String(l.id)}>{l.nome}</option>)}
           </select></label>
         </section>
+        <GraficosDesempenho supabase={supabase} vendedoras={visiveis} mes={mes} lojaId={lojaId} id={id} revisao={revisao} onSelecionar={usuario=>{if(usuario!==id){setId(usuario);setDados(null);setErroDados("");setCarregando(false);}}} />
         {selecionada && <section className="panel" style={{ marginTop: 16 }}>
           <h2>{selecionada.nome}</h2>
           <p>{selecionada.ativo ? "Ativa" : "Inativa"} · Código cadastrado: {selecionada.numero_athos ?? "—"}</p>
