@@ -81,9 +81,10 @@ export default function DesempenhoIndividual() {
       try {
         const [inicio, fim] = limitesMes(mes);
         const d = await supabase.from("dias_pa").select("id,data,situacao")
-          .eq("usuario_id", id).gte("data", inicio).lt("data", fim).eq("situacao", "trabalhado").order("data");
+          .eq("usuario_id", id).gte("data", inicio).lt("data", fim).order("data");
         if (d.error) throw d.error;
-        const dias = d.data || [];
+        const situacoes = d.data || [];
+        const dias = situacoes.filter(d=>d.situacao==="trabalhado");
         let linhas = [];
         if (dias.length) {
           const l = await supabase.from("lancamentos_pa").select("dia_id,loja_id,vendas,pecas")
@@ -95,7 +96,7 @@ export default function DesempenhoIndividual() {
           .select("data,loja_id,vendas,pecas,faturamento_centavos,numero_athos")
           .eq("usuario_id",id).gte("data",inicio).lt("data",fim).order("data");
         if (athos.error) throw athos.error;
-        if (!cancelado) setDados({ id, mes, dias, linhas, athos: athos.data || [] });
+        if (!cancelado) setDados({ id, mes, dias, situacoes, linhas, athos: athos.data || [] });
       } catch (e) {
         if (!cancelado) setErroDados(e.message || "Não foi possível consultar o histórico.");
       } finally {
@@ -152,7 +153,7 @@ export default function DesempenhoIndividual() {
             <option value="">Todas as lojas</option>{lojas.map(l => <option key={l.id} value={String(l.id)}>{l.nome}</option>)}
           </select></label>
         </section>
-        <GraficosDesempenho supabase={supabase} vendedoras={visiveis} mes={mes} lojaId={lojaId} id={id} revisao={revisao} onSelecionar={usuario=>{if(usuario!==id){setId(usuario);setDados(null);setErroDados("");setCarregando(false);}}} />
+        <GraficosDesempenho supabase={supabase} vendedoras={visiveis} mes={mes} lojaId={lojaId} id={id} revisao={revisao} situacoes={resultado?.situacoes??null} onSelecionar={usuario=>{if(usuario!==id){setId(usuario);setDados(null);setErroDados("");setCarregando(false);}}} />
         {selecionada && <section className="panel" style={{ marginTop: 16 }}>
           <h2>{selecionada.nome}</h2>
           <p>{selecionada.ativo ? "Ativa" : "Inativa"} · Código cadastrado: {selecionada.numero_athos ?? "—"}</p>
