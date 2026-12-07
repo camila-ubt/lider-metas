@@ -2,6 +2,8 @@
 import {useEffect,useMemo,useState} from "react";
 import {ResponsiveContainer,LineChart,Line,XAxis,YAxis,CartesianGrid,Tooltip,ReferenceLine} from "recharts";
 import {compararVendedoras,evolucaoAtos} from "@/lib/athos/indicadores.mjs";
+import {diagnosticarEquipe} from "@/lib/athos/diagnostico.mjs";
+import DiagnosticoGerencial from "@/components/DiagnosticoGerencial";
 
 const metricas={
   faturamento:{nome:"Faturamento",moeda:true},
@@ -44,7 +46,21 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
           registros.push(...(data||[]));
           if((data||[]).length<tamanho)break;
         }
-        if(!cancelado)setConsulta({mes,lojaId,revisao,registros});
+        let pa=[];
+        try {
+          for(let pagina=0;;pagina++){
+            let q=supabase.from("lancamentos_pa").select("dia_id,loja_id,vendas,pecas,dias_pa!inner(usuario_id,data,situacao)")
+              .gte("dias_pa.data",mes+"-01").lt("dias_pa.data",fim).eq("dias_pa.situacao","trabalhado")
+              .order("dia_id").order("loja_id").range(pagina*tamanho,(pagina+1)*tamanho-1);
+            if(lojaId)q=q.eq("loja_id",lojaId);
+            const {data,error}=await q;
+            if(cancelado)return;
+            if(error)throw error;
+            pa.push(...(data||[]).map(l=>({usuario_id:l.dias_pa.usuario_id,data:l.dias_pa.data,loja_id:l.loja_id,vendas:l.vendas,pecas:l.pecas})));
+            if((data||[]).length<tamanho)break;
+          }
+        }catch{pa=null;}
+        if(!cancelado)setConsulta({mes,lojaId,revisao,registros,pa});
       }catch(e){if(!cancelado)setErro(e.message||"Não foi possível carregar os gráficos.");}
     }
     carregar();
@@ -52,6 +68,7 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
   },[supabase,mes,lojaId,revisao]);
   const atual=consulta?.mes===mes&&consulta?.lojaId===lojaId&&consulta?.revisao===revisao?consulta.registros:null;
   const equipe=useMemo(()=>compararVendedoras(vendedoras,atual||[]),[vendedoras,atual]);
+  const diagnosticos=useMemo(()=>diagnosticarEquipe(vendedoras,atual||[],atual?consulta?.pa??null:null,lojaId),[vendedoras,atual,consulta,lojaId]);
   const ranking=equipe.filter(v=>v.temDados&&v[metrica]!=null).sort((a,b)=>b[metrica]-a[metrica]||a.nome.localeCompare(b.nome,"pt-BR"));
   const comDados=equipe.filter(v=>v.temDados).length;
   const max=Math.max(metrica==="pa"?2.2:0,...ranking.map(v=>v[metrica]),1);
@@ -72,9 +89,11 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
     </div>;
   }
   return <section className="panel di-graficos" style={{marginTop:16,minWidth:0}}>
-    <h2>Comparativo de vendedoras</h2>
-    <p className="muted">Dados importados do Atos · mês, loja e status selecionados.</p>
-    {erro?<p role="alert">{erro}</p>:!atual?<p>Carregando gráficos...</p>:<>
+    {erro?<p role="alert">{erro}</p>:!atual?<p>Carregando diagnóstico e gráficos...</p>:<>
+      <DiagnosticoGerencial diagnosticos={diagnosticos} id={id} onSelecionar={onSelecionar} lojaId={lojaId} paDisponivel={consulta?.pa!=null}/>
+      <details className="di-detalhes" key={"graficos-"+mes+"-"+lojaId}>
+      <summary>Gráficos e comparativo de vendedoras</summary>
+      <p className="muted">Dados importados do Atos · mês, loja e status selecionados.</p>
       <label>Indicador<select value={metrica} onChange={e=>setMetrica(e.target.value)}>{Object.entries(metricas).map(([k,m])=><option key={k} value={k}>{m.nome}</option>)}</select></label>
       <p className="muted">{comDados} de {equipe.length} vendedoras com dados importados. Resultados podem ser parciais; ausência de dados não significa desempenho zero.</p>
       {!ranking.length?<p>Nenhum valor disponível para este indicador.</p>:<div className="di-barras" aria-label={"Comparativo de "+metricas[metrica].nome}>
@@ -103,6 +122,7 @@ export default function GraficosDesempenho({supabase,vendedoras,mes,lojaId,id,re
         <small className="muted">A linha conecta apenas valores registrados. Não representa vendas nos dias intermediários. Toque no gráfico para conferir o valor e a situação registrada no PA.</small>
         {situacoes!==null&&<p className="muted" style={{fontSize:".8rem",marginTop:8}}>{diasNaoTrabalhados} {diasNaoTrabalhados===1?"dia não trabalhado registrado":"dias não trabalhados registrados"} no PA, no mês (todas as lojas).</p>}
       </>}
+      </details>
     </>}
     <style jsx global>{`
       .di-graficos h2{font-weight:700}
