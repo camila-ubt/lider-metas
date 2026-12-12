@@ -27,6 +27,7 @@ import {
   useMinutosAtuais,
 } from "@/lib/horariosPeriodos";
 import { analisarHistoricoMes } from "@/lib/historicoMes.mjs";
+import { corteComparativo, dentroDoCorte } from "@/lib/corteComparativo.mjs";
 import LaboratorioValidacao from "./LaboratorioValidacao";
 import ProbabilidadesMetas from "./ProbabilidadesMetas";
 import styles from "./AnaliseGerencial.module.css";
@@ -511,48 +512,32 @@ export default function InteligenciaGerencial() {
     });
   }, [mes, vendas, metas, lojas, historicos, minutosAgora, horarios, filtroLoja, filtroPeriodo]);
 
-  // Compara somente períodos encerrados: hoje aberto não é comparável
-  // ao mesmo dia completo dos anos anteriores.
-  const diaCorteComparavel = analise
-    ? Math.max(0, analise.contexto.diaCorte - (
-        analise.contexto.tipo !== "encerrado" &&
-        analise.contexto.tipo !== "futuro" &&
-        (
-          (filtroPeriodo !== "noite" &&
-            minutosAgora < minutosDoHorario(horarios.manhaFim)) ||
-          (filtroPeriodo !== "manha" &&
-            minutosAgora < minutosDoHorario(horarios.noiteFim))
-        ) ? 1 : 0
-      ))
-    : 0;
+  const corte = useMemo(() => analise ? corteComparativo({
+    contexto: analise.contexto, vendas, lojas, filtroLoja, filtroPeriodo,
+    minutosAgora, fimManha: minutosDoHorario(horarios.manhaFim),
+    fimNoite: minutosDoHorario(horarios.noiteFim),
+  }) : { dia: 0, periodo: null },
+  [analise, vendas, lojas, filtroLoja, filtroPeriodo, minutosAgora, horarios]);
+  const diaCorteComparavel = corte.dia;
 
   const historicoFiltrado = useMemo(() => {
     if (!analise) return [];
-    return analise.serieGeral.map((serie) => {
-      const lista = serie.vendas.filter((venda) => {
-        if (diaDaData(venda.data) > diaCorteComparavel) return false;
-        if (
-          filtroLoja !== "geral" &&
-          Number(venda.loja_id) !== Number(filtroLoja)
-        ) {
-          return false;
-        }
-        if (filtroPeriodo !== "todos" && venda.periodo !== filtroPeriodo) {
-          return false;
-        }
-        return true;
-      });
+    const ids = new Set(lojas.filter(loja => filtroLoja === "geral" ||
+      String(loja.id) === String(filtroLoja)).map(loja => String(loja.id)));
+    return [analise.contexto.ano - 2, analise.contexto.ano - 1, analise.contexto.ano].map(ano => {
+      const lista = (ano === analise.contexto.ano ? vendas : historicos).filter(venda =>
+        anoDaData(venda.data) === ano &&
+        ids.has(String(venda.loja_id)) &&
+        (filtroPeriodo === "todos" || venda.periodo === filtroPeriodo) &&
+        dentroDoCorte(venda, corte)
+      );
       return {
-        ano: serie.ano,
+        ano,
         total: somar(lista),
-        valores: acumuladoPorDia(
-          lista,
-          diaCorteComparavel,
-          diaCorteComparavel,
-        ),
+        valores: acumuladoPorDia(lista, corte.dia, corte.dia),
       };
     });
-  }, [analise, filtroLoja, filtroPeriodo, diaCorteComparavel]);
+  }, [analise, vendas, historicos, lojas, filtroLoja, filtroPeriodo, corte]);
 
   if (!autenticado || !visivel) return null;
 
@@ -570,7 +555,9 @@ export default function InteligenciaGerencial() {
   );
 
   let resumoHistorico = "A comparação começará quando o mês tiver lançamentos.";
-  if (analise?.temVendas && mudancaFiltrada !== null) {
+  if (analise?.temVendas && !corte.dia) {
+    resumoHistorico = "Ainda não há períodos completos e lançados para comparar neste filtro.";
+  } else if (analise?.temVendas && mudancaFiltrada !== null) {
     resumoHistorico = `${analise.tituloMes} está ${percentual.format(
       Math.abs(mudancaFiltrada),
     )}% ${mudancaFiltrada >= 0 ? "acima" : "abaixo"} do mesmo ${
@@ -631,10 +618,17 @@ export default function InteligenciaGerencial() {
                       <option value="noite">Noite</option>
                     </select>
                   </div>
-                  <GraficoHistorico
-                    series={historicoFiltrado}
-                    diaCorte={diaCorteComparavel}
-                  />
+                  {corte.dia > 0 && (
+                    <>
+                      <p className={styles.explanation}>
+                        Dados considerados até {String(corte.dia).padStart(2, "0")}/{String(analise.contexto.numeroMes).padStart(2, "0")} — {corte.periodo === "manha" ? "manhã" : "noite"}.
+                      </p>
+                      <GraficoHistorico
+                        series={historicoFiltrado}
+                        diaCorte={diaCorteComparavel}
+                      />
+                    </>
+                  )}
                 </>
               ) : null}
               <p className={styles.explanation}>{resumoHistorico}</p>
