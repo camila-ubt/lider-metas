@@ -808,7 +808,12 @@ export default function LiderMetas({ telaInicial = "painel" }) {
       {tela === "ranking" && podeVerPA && <RankingAnual />}
 
       {tela === "painel" && (
-        <DashboardEstavel mes={mes} vendas={vendas} metas={metas} lojas={lojas} />
+        <DashboardEstavel mes={mes} vendas={vendas} metas={metas} lojas={lojas}
+          onAcompanharTurno={() => {
+            setMes(hojeLocal().slice(0, 7));
+            setTela("acompanhamento");
+            window.scrollTo(0, 0);
+          }} />
       )}
 
       {tela === "acompanhamento" && (
@@ -893,26 +898,6 @@ export default function LiderMetas({ telaInicial = "painel" }) {
           </div>
           <ConferenciaAthos />
           <ComparativoLancamentos mes={mes} vendas={vendas} lojas={lojas} supabase={supabase} carregando={carregando} />
-          <aside className="panel turn-access-panel" aria-labelledby="turn-access-title">
-            <div className="turn-access-copy">
-              <p className="eyebrow" id="turn-access-title">Consulta do turno</p>
-              <p id="turn-access-description">
-                Simule as vendas e acompanhe o desempenho do turno de hoje. Os valores não preenchem os caixas nem registram vendas.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="turn-access-button"
-              data-acompanhamento-botao
-              aria-describedby="turn-access-description"
-              onClick={() => {
-                setMes(hojeLocal().slice(0, 7));
-                setTela("acompanhamento");
-              }}
-            >
-              Acompanhar turno <span aria-hidden="true">›</span>
-            </button>
-          </aside>
         </section>
       )}
 
