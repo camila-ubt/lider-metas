@@ -12,7 +12,7 @@ const botao = { padding: "9px 12px", border: "1px solid currentColor", borderRad
 
 function desenhar(canvas, resumo, legenda, filtroPeriodo) {
   const largura = 1080;
-  const altura = 230 + resumo.linhas.length * 145;
+  const altura = 230 + resumo.linhas.length * 172;
   canvas.width = largura;
   canvas.height = altura;
   const c = canvas.getContext("2d");
@@ -40,23 +40,27 @@ function desenhar(canvas, resumo, legenda, filtroPeriodo) {
   texto(legenda, 40, 92, 38, "#ffffff", 700);
   texto("Períodos: " + periodoNome[filtroPeriodo], 40, 129, 24, "#ffffff");
   resumo.linhas.forEach((linha, i) => {
-    const y = 165 + i * 145;
+    const y = 165 + i * 172;
     c.fillStyle = i === 0 ? fundo : superficie;
-    c.fillRect(28, y, 1024, 133);
+    c.fillRect(28, y, 1024, 160);
     c.strokeStyle = borda;
     c.lineWidth = 2;
-    c.strokeRect(29, y + 1, 1022, 131);
+    c.strokeRect(29, y + 1, 1022, 158);
     texto(linha.nome, 48, y + 30, 26, primarioEscuro, 700);
     linha.valores.forEach((v, j) => {
       const x = 48 + 337 * j;
       texto(String(resumo.anos[j]), x, y + 56, 22, neutro, 600);
       texto(v.total == null ? "Sem dados" : brl.format(v.total) + (v.parcial ? "*" : ""), x, y + 91, 30, textoPrincipal, 700, 315);
-      const delta = linha.variacoes[j];
-      const cor = delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : neutro;
-      if (j > 0) texto(delta == null ? "Sem comparação válida" : pct.format(delta) + "% vs. " + resumo.anos[j - 1], x, y + 119, 21, cor, 600, 315);
+      if (j === resumo.anos.length - 1) {
+        linha.variacoes.forEach((delta, k) => {
+          const cor = delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : neutro;
+          const rotulo = resumo.anos[k] + ": " + (delta == null ? "Sem comparação" : pct.format(delta) + "%");
+          texto(rotulo, x, y + 119 + k * 26, 23, cor, 600, 315);
+        });
+      }
     });
   });
-  texto("Variação vs. ano anterior. * Dados incompletos; sem variação.", 40, altura - 34, 21, neutro);
+  texto("Variações do ano selecionado vs. cada ano indicado. * Dados incompletos.", 40, altura - 34, 21, neutro);
 }
 
 export default function CompartilharComparativo({ contexto, vendas, historicos, lojas, filtroPeriodo, minutosAgora, horarios }) {
