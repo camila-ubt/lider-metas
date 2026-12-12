@@ -79,7 +79,7 @@ export default function PersistenciaNavegacao() {
       }
 
       if (telaSalva === "acompanhamento") {
-        // O acesso fica dentro de Lançar vendas, sem botão na navegação principal.
+        // O acesso fica dentro do Painel, sem botão na navegação principal.
         // Reabre a consulta diretamente, sem sobrescrever a tela salva.
         window.dispatchEvent(new Event("lider-metas:restaurar-acompanhamento"));
       } else if (TELAS_VALIDAS.includes(telaSalva || "")) {

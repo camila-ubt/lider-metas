@@ -5,9 +5,7 @@ import { createPortal } from "react-dom";
 import SinalExpandir from "./SinalExpandir";
 import { createClient } from "@/lib/supabase/client";
 import {
-  acumuladoPorDia,
   anoDaData,
-  caminhoGrafico,
   coeficienteVariacao,
   diaDaData,
   intervaloMes,
@@ -27,7 +25,6 @@ import {
   useMinutosAtuais,
 } from "@/lib/horariosPeriodos";
 import { analisarHistoricoMes } from "@/lib/historicoMes.mjs";
-import { corteComparativo, dentroDoCorte } from "@/lib/corteComparativo.mjs";
 import LaboratorioValidacao from "./LaboratorioValidacao";
 import ProbabilidadesMetas from "./ProbabilidadesMetas";
 import styles from "./AnaliseGerencial.module.css";
@@ -35,10 +32,6 @@ import styles from "./AnaliseGerencial.module.css";
 const dinheiro = new Intl.NumberFormat("pt-BR", {
   style: "currency",
   currency: "BRL",
-});
-const compacto = new Intl.NumberFormat("pt-BR", {
-  notation: "compact",
-  maximumFractionDigits: 1,
 });
 const percentual = new Intl.NumberFormat("pt-BR", {
   minimumFractionDigits: 1,
@@ -92,81 +85,6 @@ function listaNatural(lista) {
   if (!lista.length) return "nenhum";
   if (lista.length === 1) return lista[0];
   return `${lista.slice(0, -1).join(", ")} e ${lista.at(-1)}`;
-}
-
-function GraficoHistorico({ series, diaCorte }) {
-  const maximo = Math.max(
-    ...series.flatMap((item) => item.valores.map((valor) => Number(valor || 0))),
-    1,
-  );
-  const marcas = [1, 8, 15, 22, diaCorte].filter(
-    (dia, indice, lista) =>
-      dia > 0 && dia <= diaCorte && lista.indexOf(dia) === indice,
-  );
-  const classes = [
-    styles.historyLineOne,
-    styles.historyLineTwo,
-    styles.historyLineThree,
-  ];
-
-  return (
-    <div className={styles.historyChartBox}>
-      <svg
-        viewBox="0 0 700 250"
-        role="img"
-        aria-label="Comparação histórica acumulada"
-      >
-        {[0, 0.25, 0.5, 0.75, 1].map((proporcao) => {
-          const y = 216 - proporcao * 182;
-          return (
-            <g key={proporcao}>
-              <line
-                x1="34"
-                x2="666"
-                y1={y}
-                y2={y}
-                className={styles.gridLine}
-              />
-              <text x="3" y={y + 4} className={styles.axisLabel}>
-                {compacto.format(maximo * proporcao)}
-              </text>
-            </g>
-          );
-        })}
-
-        {marcas.map((dia) => {
-          const x = 34 + ((dia - 1) / Math.max(diaCorte - 1, 1)) * 632;
-          return (
-            <text
-              x={x}
-              y="240"
-              textAnchor="middle"
-              className={styles.axisLabel}
-              key={dia}
-            >
-              {dia}
-            </text>
-          );
-        })}
-
-        {series.map((item, indice) => (
-          <path
-            className={classes[indice]}
-            d={caminhoGrafico(item.valores, maximo)}
-            key={item.ano}
-          />
-        ))}
-      </svg>
-
-      <div className={styles.historyLegend}>
-        {series.map((item, indice) => (
-          <span key={item.ano}>
-            <i className={classes[indice]} /> {item.ano}: {dinheiro.format(item.total)}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
 }
 
 export default function InteligenciaGerencial() {
@@ -512,61 +430,10 @@ export default function InteligenciaGerencial() {
     });
   }, [mes, vendas, metas, lojas, historicos, minutosAgora, horarios, filtroLoja, filtroPeriodo]);
 
-  const corte = useMemo(() => analise ? corteComparativo({
-    contexto: analise.contexto, vendas, lojas, filtroLoja, filtroPeriodo,
-    minutosAgora, fimManha: minutosDoHorario(horarios.manhaFim),
-    fimNoite: minutosDoHorario(horarios.noiteFim),
-  }) : { dia: 0, periodo: null },
-  [analise, vendas, lojas, filtroLoja, filtroPeriodo, minutosAgora, horarios]);
-  const diaCorteComparavel = corte.dia;
-
-  const historicoFiltrado = useMemo(() => {
-    if (!analise) return [];
-    const ids = new Set(lojas.filter(loja => filtroLoja === "geral" ||
-      String(loja.id) === String(filtroLoja)).map(loja => String(loja.id)));
-    return [analise.contexto.ano - 2, analise.contexto.ano - 1, analise.contexto.ano].map(ano => {
-      const lista = (ano === analise.contexto.ano ? vendas : historicos).filter(venda =>
-        anoDaData(venda.data) === ano &&
-        ids.has(String(venda.loja_id)) &&
-        (filtroPeriodo === "todos" || venda.periodo === filtroPeriodo) &&
-        dentroDoCorte(venda, corte)
-      );
-      return {
-        ano,
-        total: somar(lista),
-        valores: acumuladoPorDia(lista, corte.dia, corte.dia),
-      };
-    });
-  }, [analise, vendas, historicos, lojas, filtroLoja, filtroPeriodo, corte]);
-
   if (!autenticado || !visivel) return null;
 
   const futuro = analise?.contexto.tipo === "futuro";
   const encerrado = analise?.contexto.tipo === "encerrado";
-  const atualHistorico = historicoFiltrado.find(
-    (item) => item.ano === analise?.contexto.ano,
-  )?.total;
-  const anteriorHistorico = historicoFiltrado.find(
-    (item) => item.ano === analise?.contexto.ano - 1,
-  )?.total;
-  const mudancaFiltrada = variacao(
-    atualHistorico || 0,
-    anteriorHistorico || 0,
-  );
-
-  let resumoHistorico = "A comparação começará quando o mês tiver lançamentos.";
-  if (analise?.temVendas && !corte.dia) {
-    resumoHistorico = "Ainda não há períodos completos e lançados para comparar neste filtro.";
-  } else if (analise?.temVendas && mudancaFiltrada !== null) {
-    resumoHistorico = `${analise.tituloMes} está ${percentual.format(
-      Math.abs(mudancaFiltrada),
-    )}% ${mudancaFiltrada >= 0 ? "acima" : "abaixo"} do mesmo ${
-      encerrado ? "mês" : "período"
-    } de ${analise.contexto.ano - 1}.`;
-  } else if (analise?.temVendas) {
-    resumoHistorico = "Há vendas no mês selecionado, mas não existe base do ano anterior para comparação.";
-  }
-
   const conteudo = (
     <details className={`inteligencia-gerencial-unificada${alvoInteligencia ? " inteligencia-gerencial-no-painel" : ""}`}>
       <summary>
@@ -592,46 +459,20 @@ export default function InteligenciaGerencial() {
         {!carregando && !erro && analise && (
           <>
             <section className="inteligencia-gerencial-secao">
-              <h3>📊 Comparativo histórico</h3>
-              {!futuro && analise.temVendas ? (
-                <>
-                  <div className={styles.filters}>
-                    <select
-                      value={filtroLoja}
-                      onChange={(evento) => setFiltroLoja(evento.target.value)}
-                      aria-label="Filtrar loja no gráfico e nos indicadores gerenciais"
-                    >
-                      <option value="geral">Todas as lojas</option>
-                      {lojas.map((loja) => (
-                        <option value={loja.id} key={loja.id}>
-                          {loja.codigo}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={filtroPeriodo}
-                      onChange={(evento) => setFiltroPeriodo(evento.target.value)}
-                      aria-label="Filtrar período no gráfico e nos indicadores gerenciais"
-                    >
-                      <option value="todos">Todos os períodos</option>
-                      <option value="manha">Manhã</option>
-                      <option value="noite">Noite</option>
-                    </select>
-                  </div>
-                  {corte.dia > 0 && (
-                    <>
-                      <p className={styles.explanation}>
-                        Dados considerados até {String(corte.dia).padStart(2, "0")}/{String(analise.contexto.numeroMes).padStart(2, "0")} — {corte.periodo === "manha" ? "manhã" : "noite"}.
-                      </p>
-                      <GraficoHistorico
-                        series={historicoFiltrado}
-                        diaCorte={diaCorteComparavel}
-                      />
-                    </>
-                  )}
-                </>
-              ) : null}
-              <p className={styles.explanation}>{resumoHistorico}</p>
+              <h3>Filtros dos indicadores</h3>
+              <div className={styles.filters}>
+                <select value={filtroLoja} onChange={evento => setFiltroLoja(evento.target.value)}
+                  aria-label="Filtrar loja nos indicadores gerenciais">
+                  <option value="geral">Todas as lojas</option>
+                  {lojas.map(loja => <option value={loja.id} key={loja.id}>{loja.codigo}</option>)}
+                </select>
+                <select value={filtroPeriodo} onChange={evento => setFiltroPeriodo(evento.target.value)}
+                  aria-label="Filtrar período nos indicadores gerenciais">
+                  <option value="todos">Todos os períodos</option>
+                  <option value="manha">Manhã</option>
+                  <option value="noite">Noite</option>
+                </select>
+              </div>
             </section>
 
             <section className="inteligencia-gerencial-secao">

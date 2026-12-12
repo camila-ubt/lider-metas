@@ -9,6 +9,8 @@ import SinalExpandir from "@/components/SinalExpandir";
 import PAVendedoras from "@/components/PAVendedoras";
 import MetasImpressao from "@/components/MetasImpressao";
 import AcompanhamentoTurno from "@/components/AcompanhamentoTurno";
+import ComparativoLancamentos from "@/components/ComparativoLancamentos";
+import ConferenciaAthos from "@/components/ConferenciaAthos";
 import { createClient } from "@/lib/supabase/client";
 import { RECOVERY_URL } from "@/lib/recuperacao.mjs";
 import {
@@ -452,6 +454,7 @@ export default function LiderMetas({ telaInicial = "painel" }) {
     ].sort((a, b) => a.data.localeCompare(b.data));
 
     setVendas(vendasAtualizadas);
+    window.dispatchEvent(new Event("lider-metas:venda-salva"));
     setLancamento((atual) => ({
       ...atual,
       valor: valorParaEdicao(vendaSalva.valor_vendido),
@@ -805,7 +808,12 @@ export default function LiderMetas({ telaInicial = "painel" }) {
       {tela === "ranking" && podeVerPA && <RankingAnual />}
 
       {tela === "painel" && (
-        <DashboardEstavel mes={mes} vendas={vendas} metas={metas} lojas={lojas} />
+        <DashboardEstavel mes={mes} vendas={vendas} metas={metas} lojas={lojas}
+          onAcompanharTurno={() => {
+            setMes(hojeLocal().slice(0, 7));
+            setTela("acompanhamento");
+            window.scrollTo(0, 0);
+          }} />
       )}
 
       {tela === "acompanhamento" && (
@@ -888,26 +896,8 @@ export default function LiderMetas({ telaInicial = "painel" }) {
               M e N ficam verdes quando todas as lojas daquele período foram preenchidas. Valores zerados também contam como preenchidos.
             </p>
           </div>
-          <aside className="panel turn-access-panel" aria-labelledby="turn-access-title">
-            <div className="turn-access-copy">
-              <p className="eyebrow" id="turn-access-title">Consulta do turno</p>
-              <p id="turn-access-description">
-                Simule as vendas e acompanhe o desempenho do turno de hoje. Os valores não preenchem os caixas nem registram vendas.
-              </p>
-            </div>
-            <button
-              type="button"
-              className="turn-access-button"
-              data-acompanhamento-botao
-              aria-describedby="turn-access-description"
-              onClick={() => {
-                setMes(hojeLocal().slice(0, 7));
-                setTela("acompanhamento");
-              }}
-            >
-              Acompanhar turno <span aria-hidden="true">›</span>
-            </button>
-          </aside>
+          <ConferenciaAthos />
+          <ComparativoLancamentos mes={mes} vendas={vendas} lojas={lojas} supabase={supabase} carregando={carregando} />
         </section>
       )}
 

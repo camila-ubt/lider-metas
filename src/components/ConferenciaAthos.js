@@ -184,11 +184,13 @@ export default function ConferenciaAthos() {
     }
 
     document.addEventListener("submit", atualizarAposLancamento, true);
+    window.addEventListener("lider-metas:venda-salva", atualizarVendas);
 
     return () => {
       desmontado = true;
       temporizadores.forEach(clearTimeout);
       document.removeEventListener("submit", atualizarAposLancamento, true);
+      window.removeEventListener("lider-metas:venda-salva", atualizarVendas);
     };
   }, [autenticado, visivel, mes, supabase]);
 

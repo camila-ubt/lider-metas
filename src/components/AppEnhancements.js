@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import PersistenciaNavegacao from "@/components/PersistenciaNavegacao";
 import MascaraMoeda from "@/components/MascaraMoeda";
-import ConferenciaAthos from "@/components/ConferenciaAthos";
 import InteligenciaGerencial from "@/components/InteligenciaGerencial";
 import PainelReuniao from "@/components/PainelReuniao";
 import FeedbackTurnos from "@/components/FeedbackTurnos";
@@ -24,7 +23,6 @@ export default function AppEnhancements() {
   return (
     <>
       <PersistenciaNavegacao />
-      <ConferenciaAthos />
       <PainelReuniao />
       <InteligenciaGerencial />
       <MascaraMoeda />
