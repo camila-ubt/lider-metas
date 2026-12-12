@@ -53,8 +53,7 @@ function desenhar(canvas, resumo, legenda, filtroPeriodo) {
       texto(v.total == null ? "Sem dados" : brl.format(v.total) + (v.parcial ? "*" : ""), x, y + 91, 30, textoPrincipal, 700, 315);
       const delta = linha.variacoes[j];
       const cor = delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : neutro;
-      if (j === 0) texto("Ano-base", x, y + 119, 21, neutro);
-      else texto(delta == null ? "Sem comparação válida" : pct.format(delta) + "% vs. " + resumo.anos[j - 1], x, y + 119, 21, cor, 600, 315);
+      if (j > 0) texto(delta == null ? "Sem comparação válida" : pct.format(delta) + "% vs. " + resumo.anos[j - 1], x, y + 119, 21, cor, 600, 315);
     });
   });
   texto("Variação vs. ano anterior. * Dados incompletos; sem variação.", 40, altura - 34, 21, neutro);
