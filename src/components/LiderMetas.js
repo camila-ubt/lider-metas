@@ -9,6 +9,7 @@ import SinalExpandir from "@/components/SinalExpandir";
 import PAVendedoras from "@/components/PAVendedoras";
 import MetasImpressao from "@/components/MetasImpressao";
 import AcompanhamentoTurno from "@/components/AcompanhamentoTurno";
+import ComparativoLancamentos from "@/components/ComparativoLancamentos";
 import { createClient } from "@/lib/supabase/client";
 import { RECOVERY_URL } from "@/lib/recuperacao.mjs";
 import {
@@ -888,6 +889,7 @@ export default function LiderMetas({ telaInicial = "painel" }) {
               M e N ficam verdes quando todas as lojas daquele período foram preenchidas. Valores zerados também contam como preenchidos.
             </p>
           </div>
+          <ComparativoLancamentos mes={mes} vendas={vendas} lojas={lojas} supabase={supabase} carregando={carregando} />
           <aside className="panel turn-access-panel" aria-labelledby="turn-access-title">
             <div className="turn-access-copy">
               <p className="eyebrow" id="turn-access-title">Consulta do turno</p>
