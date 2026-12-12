@@ -11,7 +11,7 @@ import styles from "./AnaliseGerencial.module.css";
 
 const dinheiro = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 const compacto = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-const percentual = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1, signDisplay: "exceptZero" });
+const percentual = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 function GraficoHistorico({ series, diaCorte }) {
   const maximo = Math.max(
@@ -143,6 +143,19 @@ export default function ComparativoLancamentos({ mes, vendas, lojas, supabase, c
     return resumoComparativo({ contexto, corte, lojas: selecionadas, vendas: vendasMes, historicos, filtroPeriodo });
   }, [historicos, corte, lojas, lojaSelecionada, contexto, vendasMes, filtroPeriodo]);
 
+  const deltaAnterior = resumo?.linhas[0]?.variacoes.at(-1);
+  const nomeMes = new Intl.DateTimeFormat("pt-BR", { month: "long" }).format(
+    new Date(2000, Math.max(0, contexto.numeroMes - 1), 1)
+  );
+  const tituloMes = nomeMes.charAt(0).toUpperCase() + nomeMes.slice(1) + " de " + contexto.ano;
+  const periodoComparado = contexto.tipo === "encerrado" ? "mês" : "período";
+  const fraseComparativo = deltaAnterior == null
+    ? "Não há dados completos do ano anterior para uma comparação válida."
+    : deltaAnterior === 0
+      ? tituloMes + " está com o mesmo faturamento do mesmo " + periodoComparado + " de " + (contexto.ano - 1) + "."
+      : tituloMes + " está " + percentual.format(Math.abs(deltaAnterior)) + "% " +
+        (deltaAnterior > 0 ? "acima" : "abaixo") + " do mesmo " + periodoComparado + " de " + (contexto.ano - 1) + ".";
+
   return (
     <section className="panel turn-access-panel" aria-labelledby="comparativo-lancamentos-titulo">
       <div className="turn-access-copy">
@@ -176,14 +189,7 @@ export default function ComparativoLancamentos({ mes, vendas, lojas, supabase, c
                   <>
                     <p className={styles.explanation}>Dados considerados até {String(corte.dia).padStart(2, "0")}/{String(contexto.numeroMes).padStart(2, "0")} — {corte.periodo === "manha" ? "manhã" : "noite"}.</p>
                     <GraficoHistorico series={series} diaCorte={corte.dia} />
-                    {resumo && <div className={styles.explanation}>
-                      <strong>{contexto.ano}: {resumo.linhas[0].valores.at(-1).total == null ? "Sem dados" : dinheiro.format(resumo.linhas[0].valores.at(-1).total)}</strong>
-                      {resumo.linhas[0].variacoes.map((delta, i) => (
-                        <div key={resumo.anos[i]} style={{ color: delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : "var(--muted)" }}>
-                          {resumo.anos[i]}: {delta == null ? "Sem comparação válida" : percentual.format(delta) + "%"}
-                        </div>
-                      ))}
-                    </div>}
+                    <p className={styles.explanation}>{fraseComparativo}</p>
                   </>
                 ) : <p className={styles.explanation}>Ainda não há períodos completos e lançados para comparar neste filtro.</p>}
                 <CompartilharComparativo contexto={contexto} vendas={vendasMes} historicos={historicos}
