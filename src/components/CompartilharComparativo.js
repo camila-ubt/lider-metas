@@ -17,34 +17,47 @@ function desenhar(canvas, resumo, legenda, filtroPeriodo) {
   canvas.height = altura;
   const c = canvas.getContext("2d");
   if (!c) throw new Error("Canvas indisponível");
-  const texto = (s, x, y, tamanho, cor = "#172238", peso = 400, max = 990) => {
+  // Usa os mesmos tokens de cor da interface, também na imagem exportada.
+  const tema = getComputedStyle(canvas);
+  const corTema = (token, fallback) => tema.getPropertyValue(token).trim() || fallback;
+  const fundo = corTema("--background", "#f6f3fb");
+  const superficie = corTema("--surface", "#ffffff");
+  const textoPrincipal = corTema("--foreground", "#241a32");
+  const primario = corTema("--primary", "#7650a7");
+  const primarioEscuro = corTema("--primary-dark", "#5f3c91");
+  const neutro = corTema("--muted", "#756a80");
+  const borda = corTema("--border", "#e4ddec");
+  const texto = (s, x, y, tamanho, cor = textoPrincipal, peso = 400, max = 990) => {
     c.fillStyle = cor;
     c.font = peso + " " + tamanho + "px system-ui, sans-serif";
     c.fillText(s, x, y, max);
   };
-  c.fillStyle = "#f3f5f9";
+  c.fillStyle = fundo;
   c.fillRect(0, 0, largura, altura);
-  c.fillStyle = "#182b43";
+  c.fillStyle = primario;
   c.fillRect(0, 0, largura, 150);
-  texto("LÍDER METAS  /  COMPARATIVO HISTÓRICO", 40, 45, 28, "#e3edf9", 700);
+  texto("LÍDER METAS  /  COMPARATIVO HISTÓRICO", 40, 45, 28, "#ffffff", 700);
   texto(legenda, 40, 92, 38, "#ffffff", 700);
-  texto("Períodos: " + periodoNome[filtroPeriodo], 40, 129, 24, "#e3edf9");
+  texto("Períodos: " + periodoNome[filtroPeriodo], 40, 129, 24, "#ffffff");
   resumo.linhas.forEach((linha, i) => {
     const y = 165 + i * 145;
-    c.fillStyle = i === 0 ? "#e0ebf7" : "#ffffff";
+    c.fillStyle = i === 0 ? fundo : superficie;
     c.fillRect(28, y, 1024, 133);
-    texto(linha.nome, 48, y + 30, 26, "#182b43", 700);
+    c.strokeStyle = borda;
+    c.lineWidth = 2;
+    c.strokeRect(29, y + 1, 1022, 131);
+    texto(linha.nome, 48, y + 30, 26, primarioEscuro, 700);
     linha.valores.forEach((v, j) => {
       const x = 48 + 337 * j;
-      texto(String(resumo.anos[j]), x, y + 56, 22, "#475569", 600);
-      texto(v.total == null ? "Sem dados" : brl.format(v.total) + (v.parcial ? "*" : ""), x, y + 91, 30, "#182b43", 700, 315);
+      texto(String(resumo.anos[j]), x, y + 56, 22, neutro, 600);
+      texto(v.total == null ? "Sem dados" : brl.format(v.total) + (v.parcial ? "*" : ""), x, y + 91, 30, textoPrincipal, 700, 315);
       const delta = linha.variacoes[j];
-      const cor = delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : "#475569";
+      const cor = delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : neutro;
       if (j < 2) texto(delta == null ? "Sem comparação válida" : pct.format(delta) + "% em " + resumo.anos[2], x, y + 119, 21, cor, 600, 315);
-      else texto("Ano de referência", x, y + 119, 21, "#475569");
+      else texto("Ano de referência", x, y + 119, 21, neutro);
     });
   });
-  texto("* Dados incompletos; variação não calculada. Mesmo corte para todas as lojas.", 40, altura - 34, 21, "#475569");
+  texto("* Dados incompletos; variação não calculada. Mesmo corte para todas as lojas.", 40, altura - 34, 21, neutro);
 }
 
 export default function CompartilharComparativo({ contexto, vendas, historicos, lojas, filtroPeriodo, minutosAgora, horarios }) {
