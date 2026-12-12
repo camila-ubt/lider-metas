@@ -383,3 +383,9 @@
     height: 34px;
   }
 }
+
+/* Alinha a conferência ao calendário e aos atalhos de lançamento. */
+:global(.calendar-section) .wrapper {
+  width: min(790px, 100%);
+  margin: 16px auto 0;
+}
