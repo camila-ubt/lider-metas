@@ -10,6 +10,7 @@ import PAVendedoras from "@/components/PAVendedoras";
 import MetasImpressao from "@/components/MetasImpressao";
 import AcompanhamentoTurno from "@/components/AcompanhamentoTurno";
 import ComparativoLancamentos from "@/components/ComparativoLancamentos";
+import ConferenciaAthos from "@/components/ConferenciaAthos";
 import { createClient } from "@/lib/supabase/client";
 import { RECOVERY_URL } from "@/lib/recuperacao.mjs";
 import {
@@ -453,6 +454,7 @@ export default function LiderMetas({ telaInicial = "painel" }) {
     ].sort((a, b) => a.data.localeCompare(b.data));
 
     setVendas(vendasAtualizadas);
+    window.dispatchEvent(new Event("lider-metas:venda-salva"));
     setLancamento((atual) => ({
       ...atual,
       valor: valorParaEdicao(vendaSalva.valor_vendido),
@@ -889,6 +891,7 @@ export default function LiderMetas({ telaInicial = "painel" }) {
               M e N ficam verdes quando todas as lojas daquele período foram preenchidas. Valores zerados também contam como preenchidos.
             </p>
           </div>
+          <ConferenciaAthos />
           <ComparativoLancamentos mes={mes} vendas={vendas} lojas={lojas} supabase={supabase} carregando={carregando} />
           <aside className="panel turn-access-panel" aria-labelledby="turn-access-title">
             <div className="turn-access-copy">
