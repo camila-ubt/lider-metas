@@ -53,11 +53,11 @@ function desenhar(canvas, resumo, legenda, filtroPeriodo) {
       texto(v.total == null ? "Sem dados" : brl.format(v.total) + (v.parcial ? "*" : ""), x, y + 91, 30, textoPrincipal, 700, 315);
       const delta = linha.variacoes[j];
       const cor = delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : neutro;
-      if (j < 2) texto(delta == null ? "Sem comparação válida" : pct.format(delta) + "% em " + resumo.anos[2], x, y + 119, 21, cor, 600, 315);
-      else texto("Ano de referência", x, y + 119, 21, neutro);
+      if (j === 0) texto("Ano-base", x, y + 119, 21, neutro);
+      else texto(delta == null ? "Sem comparação válida" : pct.format(delta) + "% vs. " + resumo.anos[j - 1], x, y + 119, 21, cor, 600, 315);
     });
   });
-  texto("* Dados incompletos; variação não calculada. Mesmo corte para todas as lojas.", 40, altura - 34, 21, neutro);
+  texto("Variação vs. ano anterior. * Dados incompletos; sem variação.", 40, altura - 34, 21, neutro);
 }
 
 export default function CompartilharComparativo({ contexto, vendas, historicos, lojas, filtroPeriodo, minutosAgora, horarios }) {
