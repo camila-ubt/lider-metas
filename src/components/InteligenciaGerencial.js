@@ -29,6 +29,7 @@ import {
 import { analisarHistoricoMes } from "@/lib/historicoMes.mjs";
 import { corteComparativo, dentroDoCorte } from "@/lib/corteComparativo.mjs";
 import LaboratorioValidacao from "./LaboratorioValidacao";
+import CompartilharComparativo from "./CompartilharComparativo";
 import ProbabilidadesMetas from "./ProbabilidadesMetas";
 import styles from "./AnaliseGerencial.module.css";
 
@@ -632,6 +633,11 @@ export default function InteligenciaGerencial() {
                 </>
               ) : null}
               <p className={styles.explanation}>{resumoHistorico}</p>
+              {!futuro && analise.temVendas && (
+                <CompartilharComparativo contexto={analise.contexto} vendas={vendas}
+                  historicos={historicos} lojas={lojas} filtroPeriodo={filtroPeriodo}
+                  minutosAgora={minutosAgora} horarios={horarios} />
+              )}
             </section>
 
             <section className="inteligencia-gerencial-secao">
