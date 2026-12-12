@@ -47,9 +47,12 @@ function desenhar(canvas, resumo, legenda, filtroPeriodo) {
     c.lineWidth = 2;
     c.strokeRect(29, y + 1, 1022, 158);
     texto(linha.nome, 48, y + 30, 26, primarioEscuro, 700);
-    linha.valores.forEach((v, j) => {
-      const x = 48 + 337 * j;
-      texto(String(resumo.anos[j]), x, y + 56, 22, neutro, 600);
+    // Prioriza o ano selecionado na leitura: atual, anterior, mais antigo.
+    const ordem = resumo.anos.map((_, j) => j).reverse();
+    ordem.forEach((j, coluna) => {
+      const v = linha.valores[j];
+      const x = 48 + 337 * coluna;
+      texto(String(resumo.anos[j]), x, y + 56, 22, coluna === 0 ? primarioEscuro : neutro, 600);
       texto(v.total == null ? "Sem dados" : brl.format(v.total) + (v.parcial ? "*" : ""), x, y + 91, 30, textoPrincipal, 700, 315);
       if (j === resumo.anos.length - 1) {
         linha.variacoes.forEach((delta, k) => {
@@ -130,7 +133,7 @@ export default function CompartilharComparativo({ contexto, vendas, historicos, 
       {aberto && corte.dia > 0 && (
         <div style={{ marginTop: 10 }}>
           <p>Consolidado e todas as lojas, no mesmo corte. Respeita o filtro de período, não o de loja.</p>
-          <canvas ref={canvasRef} role="img" aria-label={"Comparativo histórico: " + legenda + ". " + resumo.linhas.map(l => l.nome + ": " + l.valores.map((v, i) => resumo.anos[i] + " " + (v.total == null ? "sem dados" : brl.format(v.total) + (v.parcial ? ", incompleto" : ""))).join("; ")).join(". ")} style={{ display: "block", width: "100%", maxWidth: 720, height: "auto", borderRadius: 8 }} />
+          <canvas ref={canvasRef} role="img" aria-label={"Comparativo histórico: " + legenda + ". " + resumo.linhas.map(l => l.nome + ": " + resumo.anos.map((_, i) => i).reverse().map(i => resumo.anos[i] + " " + (l.valores[i].total == null ? "sem dados" : brl.format(l.valores[i].total) + (l.valores[i].parcial ? ", incompleto" : ""))).join("; ")).join(". ")} style={{ display: "block", width: "100%", maxWidth: 720, height: "auto", borderRadius: 8 }} />
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
             <button type="button" style={botao} disabled={!file} onClick={compartilhar}>Compartilhar imagem</button>
             <button type="button" style={botao} disabled={!file} onClick={baixar}>Baixar PNG</button>
