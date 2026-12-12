@@ -235,7 +235,7 @@ function PeriodoDetalhe({ periodo, encerrado }) {
   );
 }
 
-export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRelatorio = false }) {
+export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRelatorio = false, onAcompanharTurno }) {
   const supabase = useMemo(() => createClient(), []);
   const horarios = useHorariosPeriodos();
   const minutosAtuais = useMinutosAtuais();
@@ -578,6 +578,13 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
         <article id={idMetaHistorico} className={`${styles.card} ${styles.metaHistoricoCard}`}>
           <HistoricoMetaLojaDia historico={dados.historicoMetaLojaDia} auditoria={dados.auditoriaMetaLojaDia} mes={mes} mesAtual={dados.mesAtual} />
         </article>
+      )}
+
+      {!modoRelatorio && onAcompanharTurno && (
+        <button type="button" className="turn-access-button" style={{ width: "100%" }}
+          data-acompanhamento-botao onClick={onAcompanharTurno}>
+          Acompanhar turno <span aria-hidden="true">›</span>
+        </button>
       )}
 
       <article className={`${styles.card} ${styles.periodoAlerta}`} aria-label="Comparativo de desempenho entre lojas e períodos">
