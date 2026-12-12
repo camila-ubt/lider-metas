@@ -28,11 +28,12 @@ export function resumoComparativo({ contexto, corte, lojas, vendas, historicos, 
         parcial: esperados > 0 && slots.size < esperados,
       };
     });
-    const atual = valores[2];
-    const variacoes = valores.slice(0, 2).map(base =>
-      atual.total != null && !atual.parcial && !base.parcial && base.total > 0
-        ? (atual.total / base.total - 1) * 100 : null
-    );
+    // A variação pertence à coluna do ano comparado, não à do ano-base.
+    const variacoes = valores.map((atual, i) => {
+      const base = valores[i - 1];
+      return base && atual.total != null && !atual.parcial && !base.parcial && base.total > 0
+        ? (atual.total / base.total - 1) * 100 : null;
+    });
     return { nome: grupo.nome, valores, variacoes };
   });
   return { anos, linhas };
