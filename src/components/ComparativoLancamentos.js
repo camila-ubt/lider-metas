@@ -177,7 +177,7 @@ export default function ComparativoLancamentos({ mes, vendas, lojas, supabase, c
                     <p className={styles.explanation}>Dados considerados até {String(corte.dia).padStart(2, "0")}/{String(contexto.numeroMes).padStart(2, "0")} — {corte.periodo === "manha" ? "manhã" : "noite"}.</p>
                     <GraficoHistorico series={series} diaCorte={corte.dia} />
                     {resumo && <div className={styles.explanation}>
-                      <strong>{contexto.ano}: {dinheiro.format(resumo.linhas[0].valores.at(-1).total ?? 0)}</strong>
+                      <strong>{contexto.ano}: {resumo.linhas[0].valores.at(-1).total == null ? "Sem dados" : dinheiro.format(resumo.linhas[0].valores.at(-1).total)}</strong>
                       {resumo.linhas[0].variacoes.map((delta, i) => (
                         <div key={resumo.anos[i]} style={{ color: delta > 0 ? "#08783d" : delta < 0 ? "#b42318" : "var(--muted)" }}>
                           {resumo.anos[i]}: {delta == null ? "Sem comparação válida" : percentual.format(delta) + "%"}
