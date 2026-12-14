@@ -1,8 +1,23 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { createPortal } from "react-dom";
 import { createClient } from "@/lib/supabase/client";
+
+function competenciaAtual() {
+  const partes = new Intl.DateTimeFormat("en-CA", {timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit"}).formatToParts(new Date());
+  return partes.find(p => p.type === "year").value + "-" + partes.find(p => p.type === "month").value;
+}
+
+function mesSeguinte(mes) {
+  const [ano, numero] = mes.split("-").map(Number);
+  return new Date(Date.UTC(ano, numero, 1)).toISOString().slice(0, 10);
+}
+
+function exibirCompetencia(data) {
+  return data ? data.slice(5, 7) + "/" + data.slice(0, 4) : "";
+}
 
 export default function ConfiguracaoVendedoras() {
   const supabase = useMemo(() => createClient(), []);
@@ -15,6 +30,8 @@ export default function ConfiguracaoVendedoras() {
   const [carregando, setCarregando] = useState(false);
   const [alterando, setAlterando] = useState("");
   const [mensagem, setMensagem] = useState("");
+  const [liberacaoId, setLiberacaoId] = useState("");
+  const [ultimoMes, setUltimoMes] = useState("");
 
   const localizarAlvos = useCallback(() => {
     const tabs = document.querySelector(".app-shell .tabs");
@@ -55,7 +72,7 @@ export default function ConfiguracaoVendedoras() {
         .order("criado_em", { ascending: false }),
       supabase
         .from("usuarios_pa")
-        .select("id,numero_athos,ativo")
+        .select("id,numero_athos,ativo,athos_liberado_a_partir")
         .eq("tipo_usuario", "vendedora"),
     ]);
 
@@ -72,6 +89,7 @@ export default function ConfiguracaoVendedoras() {
         ...item,
         numero_athos: paPorId.get(item.id)?.numero_athos ?? null,
         pa_ativo: paPorId.get(item.id)?.ativo ?? item.ativo,
+        athos_liberado_a_partir: paPorId.get(item.id)?.athos_liberado_a_partir ?? null,
       }))
     );
     setCarregando(false);
@@ -180,6 +198,32 @@ export default function ConfiguracaoVendedoras() {
     setAlterando("");
   }
 
+  async function confirmarLiberacao(evento, vendedora) {
+    evento.preventDefault();
+    if (!/^\d{4}-\d{2}$/.test(ultimoMes) || ultimoMes > competenciaAtual()) {
+      setMensagem("Informe o último mês em que a vendedora utilizou o número Atos.");
+      return;
+    }
+    const liberacao = mesSeguinte(ultimoMes);
+    setAlterando(vendedora.id);
+    setMensagem("");
+    try {
+      const { data, error } = await supabase.from("usuarios_pa")
+        .update({ athos_liberado_a_partir: liberacao })
+        .eq("id", vendedora.id).eq("ativo", false).eq("tipo_usuario", "vendedora")
+        .select("id,athos_liberado_a_partir").single();
+      if (error) throw error;
+      setLiberacaoId("");
+      setUltimoMes("");
+      await carregar();
+      setMensagem("Número Atos liberado para reutilização a partir de " + exibirCompetencia(data.athos_liberado_a_partir) + ". O histórico foi preservado.");
+    } catch (erro) {
+      setMensagem(erro.message || "Não foi possível liberar o número.");
+    } finally {
+      setAlterando("");
+    }
+  }
+
   if (!admin || !alvos.tabs || !alvos.app || !alvos.menu) return null;
 
   const pendentes = vendedoras.filter((item) => !item.aprovado_em);
@@ -224,7 +268,10 @@ export default function ConfiguracaoVendedoras() {
                 <h2>Configuração das vendedoras</h2>
                 <p className="muted">Pedidos novos ficam separados das vendedoras que já foram aprovadas.</p>
               </div>
-              <button type="button" className="secondary-button" onClick={carregar}>Atualizar</button>
+              <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+                <Link className="secondary-button" href="/desempenho-individual">Desempenho individual</Link>
+                <button type="button" className="secondary-button" onClick={carregar}>Atualizar</button>
+              </div>
             </div>
 
             <div className="config-vendedoras-resumo">
@@ -288,6 +335,11 @@ export default function ConfiguracaoVendedoras() {
                       </div>
                       <span>Nº Athos: {vendedora.numero_athos ?? "não informado"}</span>
                       <small>Cadastro: {new Date(vendedora.criado_em).toLocaleDateString("pt-BR")}</small>
+                      {!pendente && !ativa && vendedora.numero_athos != null && <small>
+                        {vendedora.athos_liberado_a_partir
+                          ? "Reutilização permitida a partir de " + exibirCompetencia(vendedora.athos_liberado_a_partir)
+                          : "Número reservado · confirme o último mês de uso"}
+                      </small>}
                     </div>
                     <button
                       type="button"
@@ -303,6 +355,22 @@ export default function ConfiguracaoVendedoras() {
                             ? "Desativar perfil"
                             : "Reativar perfil"}
                     </button>
+                    {!pendente && !vendedora.ativo && !vendedora.pa_ativo && vendedora.numero_athos != null && <>
+                      {liberacaoId === vendedora.id ? (
+                        <form onSubmit={e => confirmarLiberacao(e, vendedora)} style={{ display: "grid", gap: 8 }}>
+                          <label>Último mês em que utilizou o número
+                            <input type="month" required max={competenciaAtual()} value={ultimoMes} onChange={e => setUltimoMes(e.target.value)} />
+                          </label>
+                          {ultimoMes && <small>Disponível para outra vendedora a partir de {exibirCompetencia(mesSeguinte(ultimoMes))}.</small>}
+                          <button type="submit" className="primary-button" disabled={alterando === vendedora.id || !ultimoMes}>Confirmar liberação</button>
+                          <button type="button" className="secondary-button" onClick={() => {setLiberacaoId("");setUltimoMes("");}}>Cancelar</button>
+                        </form>
+                      ) : (
+                        <button type="button" className="secondary-button" onClick={() => {setLiberacaoId(vendedora.id);setUltimoMes("");}} disabled={alterando === vendedora.id}>
+                          {vendedora.athos_liberado_a_partir ? "Ajustar último mês de uso" : "Liberar número Atos"}
+                        </button>
+                      )}
+                    </>}
                   </article>
                 );
               })}
