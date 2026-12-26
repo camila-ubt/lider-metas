@@ -246,8 +246,10 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
   const [lojaAberta, setLojaAberta] = useState(null);
   const [jornadaDetalhesAbertos, setJornadaDetalhesAbertos] = useState(false);
   const [metaHistoricoAberto, setMetaHistoricoAberto] = useState(false);
+  const [pontoAtencaoAberto, setPontoAtencaoAberto] = useState(false);
   const idJornadaDetalhes = useId();
   const idMetaHistorico = useId();
+  const idPontoAtencao = useId();
 
   useEffect(() => {
     let cancelado = false;
@@ -416,7 +418,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
     };
   }, [mes, vendas, metas, lojas, historicoAnterior, horarios, minutosAtuais]);
 
-  useEffect(() => { setLojaAberta(null); setMetaHistoricoAberto(false); }, [mes]);
+  useEffect(() => { setLojaAberta(null); setMetaHistoricoAberto(false); setPontoAtencaoAberto(false); }, [mes]);
 
   const comparativoHistorico = useMemo(() => {
     const anos = [dados.ano - 2, dados.ano - 1, dados.ano];
@@ -460,6 +462,23 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       ? "Megameta conquistada"
       : `Rumo à ${dados.jornada.alvo.nome}`;
 
+  const pontoAtencao = dados.periodoMaisAtrasado;
+  const temAtraso = pontoAtencao.status === "atrasado";
+  const resumoPontoAtencao = temAtraso
+    ? `${pontoAtencao.loja.codigo || pontoAtencao.loja.nome} · ${pontoAtencao.periodo === "manha" ? "Manhã" : "Noite"}`
+    : pontoAtencao.status === "em-dia"
+      ? "Sem atrasos"
+      : pontoAtencao.status === "sem-metas"
+        ? "Sem metas"
+        : pontoAtencao.status === "sem-dados"
+          ? "Sem dados"
+          : "Aguardando registros";
+  const detalhePontoAtencao = temAtraso
+    ? `↓ ${textoPercentual(pontoAtencao.atrasoPercentual)} abaixo do esperado`
+    : pontoAtencao.status === "em-dia"
+      ? "Nenhum atraso identificado"
+      : "Consulte os detalhes";
+
   return (
     <section className={styles.dashboard}>
       <article className={styles.hero}>
@@ -495,7 +514,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
         )}
       </article>
 
-      <div className={styles.kpiGrid}>
+      <div className={`${styles.kpiGrid} ${modoRelatorio ? styles.kpiGridRelatorio : ""}`}>
         <article className={styles.kpi}>
           <span>{dados.mesPassado ? "Resultado final" : "Projeção"}</span>
           <strong>{dados.mesPassado ? dados.nivelFechado : dados.projecao === null ? "—" : dinheiro.format(dados.projecao)}</strong>
@@ -572,10 +591,122 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
           </button>
         )}
         <article className={styles.kpi}><span>Média diária</span><strong>{dados.media === null ? "—" : dinheiro.format(dados.media)}</strong><small>{dados.diasLancados} dias com lançamento</small></article>
+        {!modoRelatorio && (
+          <button
+            type="button"
+            className={`${styles.kpi} ${styles.metaKpiBotao} ${styles.atencaoKpi}`}
+            aria-expanded={pontoAtencaoAberto}
+            aria-controls={pontoAtencaoAberto ? idPontoAtencao : undefined}
+            title={pontoAtencaoAberto ? "Recolher ponto de atenção" : "Abrir ponto de atenção"}
+            onClick={() => setPontoAtencaoAberto((aberto) => !aberto)}
+          >
+            <div className={styles.metaKpiCabecalho}>
+              <span>Ponto de atenção</span>
+              <SinalExpandir aberto={pontoAtencaoAberto} />
+            </div>
+            <strong className={styles.atencaoKpiValor}>{resumoPontoAtencao}</strong>
+            <small className={temAtraso ? styles.atencaoKpiAtraso : undefined}>{detalhePontoAtencao}</small>
+          </button>
+        )}
       </div>
       {metaHistoricoAberto && (
         <article id={idMetaHistorico} className={`${styles.card} ${styles.metaHistoricoCard}`}>
           <HistoricoMetaLojaDia historico={dados.historicoMetaLojaDia} auditoria={dados.auditoriaMetaLojaDia} mes={mes} mesAtual={dados.mesAtual} />
+        </article>
+      )}
+
+      {(modoRelatorio || pontoAtencaoAberto) && (
+        <article id={idPontoAtencao} className={`${styles.card} ${styles.periodoAlerta}`} aria-label="Comparativo de desempenho entre lojas e períodos">
+          <div className={styles.periodoAlertaTopo}>
+            <div>
+              <p className={styles.eyebrow}>Ponto de atenção</p>
+              <h2>Menor desempenho</h2>
+              <small className={styles.periodoAlertaBase}>Comparativo entre todas as lojas e períodos</small>
+            </div>
+          </div>
+          {dados.periodoMaisAtrasado.status === "atrasado" ? (
+            <>
+              <div className={styles.periodoAlertaPrincipal}>
+                <strong>
+                  {dados.periodoMaisAtrasado.loja.codigo || dados.periodoMaisAtrasado.loja.nome}
+                  {" · "}
+                  {dados.periodoMaisAtrasado.periodo === "manha" ? "Manhã" : "Noite"}
+                </strong>
+                <b>{textoPercentual(dados.periodoMaisAtrasado.atrasoPercentual)} abaixo do esperado</b>
+              </div>
+              <div className={styles.periodoAlertaValores}>
+                <div><span>Meta acumulada</span><strong>{dinheiro.format(dados.periodoMaisAtrasado.esperado)}</strong></div>
+                <div><span>Vendido</span><strong>{dinheiro.format(dados.periodoMaisAtrasado.vendido)}</strong></div>
+                <div><span>Diferença</span><strong className={styles.periodoAlertaDeficit}>−{dinheiro.format(dados.periodoMaisAtrasado.atraso)}</strong></div>
+              </div>
+              <small className={styles.periodoAlertaBase}>
+                Até {String(dados.periodoMaisAtrasado.dia).padStart(2, "0")}/{String(dados.periodoMaisAtrasado.mes).padStart(2, "0")}
+                {" · "}
+                {dados.periodoMaisAtrasado.diasAnalisados} {dados.periodoMaisAtrasado.diasAnalisados === 1 ? "dia completo" : "dias completos"} do período
+              </small>
+              {dados.mesAtual && (
+                <div className={styles.periodoAlertaProjecao}>
+                  <h3>
+                    Projeção · {dados.periodoMaisAtrasado.loja.codigo || dados.periodoMaisAtrasado.loja.nome}
+                    {" · "}
+                    {dados.periodoMaisAtrasado.periodo === "manha" ? "Manhã" : "Noite"}
+                  </h3>
+                  <strong className={`${styles.periodoAlertaProjecaoDestaque} ${dados.periodoMaisAtrasado.percentualProjetado < 100 ? styles.periodoAlertaProjecaoAbaixo : ""}`}>
+                    {textoNivelProjetado(dados.periodoMaisAtrasado.percentualProjetado)}
+                  </strong>
+                  <div className={styles.periodoAlertaProjecaoDetalhes}>
+                    <small>
+                      {dados.periodoMaisAtrasado.projecao === null ? "—" : dinheiro.format(dados.periodoMaisAtrasado.projecao)} · {dados.periodoMaisAtrasado.percentualProjetado === null ? "sem estimativa" : `${textoPercentual(dados.periodoMaisAtrasado.percentualProjetado)} da meta mensal`}
+                    </small>
+                    {dados.periodoMaisAtrasado.faltaProjetada > 0 && (
+                      <small>
+                        Faltariam {dinheiro.format(dados.periodoMaisAtrasado.faltaProjetada)}
+                        {dados.periodoMaisAtrasado.adicionalPorPeriodoRestante !== null &&
+                          ` · +${dinheiro.format(dados.periodoMaisAtrasado.adicionalPorPeriodoRestante)}/${dados.periodoMaisAtrasado.periodo === "manha" ? "manhã" : "noite"} restante`}
+                      </small>
+                    )}
+                  </div>
+                </div>
+              )}
+            </>
+          ) : (
+            <p className={styles.periodoAlertaVazio}>
+              {dados.periodoMaisAtrasado.status === "em-dia"
+                ? "Nenhum período abaixo da meta acumulada."
+                : dados.periodoMaisAtrasado.status === "sem-metas"
+                  ? "Cadastre as metas de todas as lojas e períodos para comparar."
+                  : dados.periodoMaisAtrasado.status === "sem-dados"
+                    ? "A comparação estará disponível após o início do mês."
+                    : "Aguardando lançamentos de períodos encerrados."}
+            </p>
+          )}
+          {dados.mesAtual && Array.isArray(dados.periodoMaisAtrasado.abaixoDaMetaAcumulada) && (
+            <section className={styles.periodoAlertaLista} aria-label="Lojas por turno abaixo da meta acumulada">
+              <div className={styles.periodoAlertaListaTopo}>
+                <h3>Atenção nos períodos</h3>
+                <small>Abaixo da meta acumulada até os turnos concluídos:</small>
+              </div>
+              {["manha", "noite"].map((periodo) => {
+                const emRisco = dados.periodoMaisAtrasado.abaixoDaMetaAcumulada
+                  .filter((item) => item.periodo === periodo);
+                return (
+                  <div className={styles.periodoAlertaListaLinha} key={periodo}>
+                    <strong>{periodo === "manha" ? "Manhã" : "Noite"}</strong>
+                    <div className={styles.periodoAlertaListaLojas}>
+                      {emRisco.length ? emRisco.map((item) => (
+                        <span className={styles.periodoAlertaListaLoja} key={item.loja.id} aria-label={`${item.loja.nome || item.loja.codigo}: ${textoPercentual(item.atrasoPercentual)} abaixo da meta acumulada`}>
+                          <span title={item.loja.nome || item.loja.codigo}>{item.loja.codigo || (item.loja.nome || "").trim().split(/\s+/).map((palavra) => palavra[0]).join("").toUpperCase()}</span>
+                          <b>↓ {textoPercentual(item.atrasoPercentual)}</b>
+                        </span>
+                      )) : (
+                        <small className={styles.periodoAlertaListaVazia}>Nenhuma loja abaixo da meta acumulada</small>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </section>
+          )}
         </article>
       )}
 
@@ -585,99 +716,6 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
           Acompanhar turno <span aria-hidden="true">›</span>
         </button>
       )}
-
-      <article className={`${styles.card} ${styles.periodoAlerta}`} aria-label="Comparativo de desempenho entre lojas e períodos">
-        <div className={styles.periodoAlertaTopo}>
-          <div>
-            <p className={styles.eyebrow}>Ponto de atenção</p>
-            <h2>Menor desempenho</h2>
-            <small className={styles.periodoAlertaBase}>Comparativo entre todas as lojas e períodos</small>
-          </div>
-        </div>
-        {dados.periodoMaisAtrasado.status === "atrasado" ? (
-          <>
-            <div className={styles.periodoAlertaPrincipal}>
-              <strong>
-                {dados.periodoMaisAtrasado.loja.codigo || dados.periodoMaisAtrasado.loja.nome}
-                {" · "}
-                {dados.periodoMaisAtrasado.periodo === "manha" ? "Manhã" : "Noite"}
-              </strong>
-              <b>{textoPercentual(dados.periodoMaisAtrasado.atrasoPercentual)} abaixo do esperado</b>
-            </div>
-            <div className={styles.periodoAlertaValores}>
-              <div><span>Meta acumulada</span><strong>{dinheiro.format(dados.periodoMaisAtrasado.esperado)}</strong></div>
-              <div><span>Vendido</span><strong>{dinheiro.format(dados.periodoMaisAtrasado.vendido)}</strong></div>
-              <div><span>Diferença</span><strong className={styles.periodoAlertaDeficit}>−{dinheiro.format(dados.periodoMaisAtrasado.atraso)}</strong></div>
-            </div>
-            <small className={styles.periodoAlertaBase}>
-              Até {String(dados.periodoMaisAtrasado.dia).padStart(2, "0")}/{String(dados.periodoMaisAtrasado.mes).padStart(2, "0")}
-              {" · "}
-              {dados.periodoMaisAtrasado.diasAnalisados} {dados.periodoMaisAtrasado.diasAnalisados === 1 ? "dia completo" : "dias completos"} do período
-            </small>
-            {dados.mesAtual && (
-              <div className={styles.periodoAlertaProjecao}>
-                <h3>
-                  Projeção · {dados.periodoMaisAtrasado.loja.codigo || dados.periodoMaisAtrasado.loja.nome}
-                  {" · "}
-                  {dados.periodoMaisAtrasado.periodo === "manha" ? "Manhã" : "Noite"}
-                </h3>
-                <strong className={`${styles.periodoAlertaProjecaoDestaque} ${dados.periodoMaisAtrasado.percentualProjetado < 100 ? styles.periodoAlertaProjecaoAbaixo : ""}`}>
-                  {textoNivelProjetado(dados.periodoMaisAtrasado.percentualProjetado)}
-                </strong>
-                <div className={styles.periodoAlertaProjecaoDetalhes}>
-                  <small>
-                    {dados.periodoMaisAtrasado.projecao === null ? "—" : dinheiro.format(dados.periodoMaisAtrasado.projecao)} · {dados.periodoMaisAtrasado.percentualProjetado === null ? "sem estimativa" : `${textoPercentual(dados.periodoMaisAtrasado.percentualProjetado)} da meta mensal`}
-                  </small>
-                  {dados.periodoMaisAtrasado.faltaProjetada > 0 && (
-                    <small>
-                      Faltariam {dinheiro.format(dados.periodoMaisAtrasado.faltaProjetada)}
-                      {dados.periodoMaisAtrasado.adicionalPorPeriodoRestante !== null &&
-                        ` · +${dinheiro.format(dados.periodoMaisAtrasado.adicionalPorPeriodoRestante)}/${dados.periodoMaisAtrasado.periodo === "manha" ? "manhã" : "noite"} restante`}
-                    </small>
-                  )}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <p className={styles.periodoAlertaVazio}>
-            {dados.periodoMaisAtrasado.status === "em-dia"
-              ? "Nenhum período abaixo da meta acumulada."
-              : dados.periodoMaisAtrasado.status === "sem-metas"
-                ? "Cadastre as metas de todas as lojas e períodos para comparar."
-                : dados.periodoMaisAtrasado.status === "sem-dados"
-                  ? "A comparação estará disponível após o início do mês."
-                  : "Aguardando lançamentos de períodos encerrados."}
-          </p>
-        )}
-        {dados.mesAtual && Array.isArray(dados.periodoMaisAtrasado.abaixoDaMetaAcumulada) && (
-          <section className={styles.periodoAlertaLista} aria-label="Lojas por turno abaixo da meta acumulada">
-            <div className={styles.periodoAlertaListaTopo}>
-              <h3>Atenção nos períodos</h3>
-              <small>Abaixo da meta acumulada até os turnos concluídos:</small>
-            </div>
-            {["manha", "noite"].map((periodo) => {
-              const emRisco = dados.periodoMaisAtrasado.abaixoDaMetaAcumulada
-                .filter((item) => item.periodo === periodo);
-              return (
-                <div className={styles.periodoAlertaListaLinha} key={periodo}>
-                  <strong>{periodo === "manha" ? "Manhã" : "Noite"}</strong>
-                  <div className={styles.periodoAlertaListaLojas}>
-                    {emRisco.length ? emRisco.map((item) => (
-                      <span className={styles.periodoAlertaListaLoja} key={item.loja.id} aria-label={`${item.loja.nome || item.loja.codigo}: ${textoPercentual(item.atrasoPercentual)} abaixo da meta acumulada`}>
-                        <span title={item.loja.nome || item.loja.codigo}>{item.loja.codigo || (item.loja.nome || "").trim().split(/\s+/).map((palavra) => palavra[0]).join("").toUpperCase()}</span>
-                        <b>↓ {textoPercentual(item.atrasoPercentual)}</b>
-                      </span>
-                    )) : (
-                      <small className={styles.periodoAlertaListaVazia}>Nenhuma loja abaixo da meta acumulada</small>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        )}
-      </article>
 
       <div
         id={modoRelatorio ? "relatorio-turnos-antes-pa" : "painel-turnos-antes-pa"}
