@@ -106,6 +106,15 @@
   font-size: 11px;
 }
 
+.activeGoalStatusMobile { display: none; }
+@media (max-width: 620px) {
+  .activeGoalHeader { gap: 6px; }
+  .activeGoalHeader b { font-size: 12px; white-space: nowrap; }
+  .activeGoalStatusDesktop { display: none; }
+  .activeGoal > small { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .activeGoalStatusMobile { display: block; margin-left: auto; text-align: right; }
+}
+
 .levels,
 .levelsCompact {
   display: grid;

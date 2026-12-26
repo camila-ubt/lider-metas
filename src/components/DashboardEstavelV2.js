@@ -483,10 +483,10 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
         <div className={styles.activeGoal}>
           <div className={styles.activeGoalHeader}>
             <strong>{dados.mesPassado ? "Resultado final" : dados.jornada.alvo.nome}</strong>
-            <b>Total vendido {dinheiro.format(dados.totalVendido)} · {dados.mesPassado ? dados.nivelFechado : dados.jornada.completa ? "Conquistada" : `Faltam ${dinheiro.format(dados.jornada.falta)}`}</b>
+            <b>Total vendido {dinheiro.format(dados.totalVendido)}<span className={styles.activeGoalStatusDesktop}> · {dados.mesPassado ? dados.nivelFechado : dados.jornada.completa ? "Conquistada" : `Faltam ${dinheiro.format(dados.jornada.falta)}`}</span></b>
           </div>
           <div className={styles.activeTrack}><span style={{ width: `${dados.jornada.progresso}%` }} /></div>
-          <small>{dados.mesPassado ? `${textoPercentual(porcentagem(dados.totalVendido, dados.meta))} da Meta` : `${textoPercentual(dados.jornada.progresso)} desta etapa`}</small>
+          <small>{dados.mesPassado ? `${textoPercentual(porcentagem(dados.totalVendido, dados.meta))} da Meta` : `${textoPercentual(dados.jornada.progresso)} desta etapa`}<span className={styles.activeGoalStatusMobile}>{dados.mesPassado ? dados.nivelFechado : dados.jornada.completa ? "Conquistada" : `Faltam ${dinheiro.format(dados.jornada.falta)}`}</span></small>
         </div>
         {jornadaDetalhesAbertos && (
           <div id={idJornadaDetalhes}>
