@@ -483,7 +483,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
         <div className={styles.activeGoal}>
           <div className={styles.activeGoalHeader}>
             <strong>{dados.mesPassado ? "Resultado final" : dados.jornada.alvo.nome}</strong>
-            <b>{dados.mesPassado ? dados.nivelFechado : dados.jornada.completa ? "Conquistada" : `Faltam ${dinheiro.format(dados.jornada.falta)}`}</b>
+            <b>Total vendido {dinheiro.format(dados.totalVendido)} · {dados.mesPassado ? dados.nivelFechado : dados.jornada.completa ? "Conquistada" : `Faltam ${dinheiro.format(dados.jornada.falta)}`}</b>
           </div>
           <div className={styles.activeTrack}><span style={{ width: `${dados.jornada.progresso}%` }} /></div>
           <small>{dados.mesPassado ? `${textoPercentual(porcentagem(dados.totalVendido, dados.meta))} da Meta` : `${textoPercentual(dados.jornada.progresso)} desta etapa`}</small>
@@ -496,7 +496,6 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       </article>
 
       <div className={styles.kpiGrid}>
-        <article className={styles.kpi}><span>Total vendido</span><strong>{dinheiro.format(dados.totalVendido)}</strong><small>{textoPercentual(porcentagem(dados.totalVendido, dados.meta))} da Meta</small></article>
         <article className={styles.kpi}>
           <span>{dados.mesPassado ? "Resultado final" : "Projeção"}</span>
           <strong>{dados.mesPassado ? dados.nivelFechado : dados.projecao === null ? "—" : dinheiro.format(dados.projecao)}</strong>
