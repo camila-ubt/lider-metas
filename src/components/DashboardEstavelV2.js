@@ -10,7 +10,7 @@ import {
 import { contextoDoMes } from "@/lib/contextoMes";
 import { classificarProjecao } from "@/lib/classificarProjecao.mjs";
 import { calcularProjecaoTurno, somarProjecoes } from "@/lib/projecaoTurnos.mjs";
-import { calcularMetaPorLojaDia, calcularVariacaoMetaPorLojaDia } from "@/lib/metaPorLojaDia.mjs";
+import { calcularMetaPorLojaDia, calcularVariacaoMetaPorLojaDia, calcularRitmoPorLojaDia } from "@/lib/metaPorLojaDia.mjs";
 import { auditarHistoricoMetaLojaDia, gerarHistoricoMetaLojaDia } from "@/lib/historicoMetaLojaDia.mjs";
 import { encontrarPeriodoMaisAtrasado } from "@/lib/periodoMaisAtrasado.mjs";
 import ResumoPADashboard from "./ResumoPADashboard";
@@ -346,6 +346,9 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       jornada, vendido: totalVendido, diasRestantes: diasRestantesGeral,
       quantidadeLojas: lojas.length,
     });
+    const ritmoPorLojaDia = calcularRitmoPorLojaDia({
+      mediaGeral: media, quantidadeLojas: lojas.length, metaPorLojaDia,
+    });
     const variacaoMetaPorLojaDia = calcularVariacaoMetaPorLojaDia({
       metaAtual: metaPorLojaDia, jornada, totalDias, quantidadeLojas: lojas.length,
     });
@@ -410,7 +413,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       ano, numeroMes, totalDias, diaCorte, mesAtual, mesPassado, mesFuturo,
       diasRestantes: diasRestantesGeral, diasRestantesManha, diasRestantesNoite,
       diasLancados: diasLancados.size, totalVendido, totalManha, totalNoite,
-      meta, supermeta, megameta, jornada, media, projecao, pendentesProjecao, necessarioDia, metaPorLojaDia, variacaoMetaPorLojaDia,
+      meta, supermeta, megameta, jornada, ritmoPorLojaDia, projecao, pendentesProjecao, necessarioDia, metaPorLojaDia, variacaoMetaPorLojaDia,
       historicoMetaLojaDia, auditoriaMetaLojaDia,
       acumuladoGeral, lojasDetalhadas, ranking, nivelProjetado, maiorGrafico,
       periodoMaisAtrasado,
@@ -590,7 +593,19 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
             </div>
           </button>
         )}
-        <article className={styles.kpi}><span>Média diária</span><strong>{dados.media === null ? "—" : dinheiro.format(dados.media)}</strong><small>{dados.diasLancados} dias com lançamento</small></article>
+        <article className={styles.kpi} title="Média dos turnos encerrados com lançamento, por loja">
+          <span>Média diária por loja</span>
+          <strong>{dados.ritmoPorLojaDia.valor === null ? "—" : dinheiro.format(dados.ritmoPorLojaDia.valor)}</strong>
+          {dados.ritmoPorLojaDia.variacao !== null ? (
+            <small className={dados.ritmoPorLojaDia.variacao < 0 ? styles.projecaoAbaixo : styles.projecaoAcima}>
+              {dados.ritmoPorLojaDia.variacao === 0
+                ? "No ritmo necessário"
+                : `${dados.ritmoPorLojaDia.variacao < 0 ? "↓" : "↑"} ${textoPercentual(Math.abs(dados.ritmoPorLojaDia.variacao))} ${dados.ritmoPorLojaDia.variacao < 0 ? "abaixo" : "acima"} do necessário`}
+            </small>
+          ) : (
+            <small>{dados.ritmoPorLojaDia.valor === null ? "Aguardando lançamentos" : `${dados.diasLancados} dias com lançamento`}</small>
+          )}
+        </article>
         {!modoRelatorio && (
           <button
             type="button"
