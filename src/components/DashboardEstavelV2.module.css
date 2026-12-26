@@ -200,8 +200,18 @@
 
 .kpiGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+
+.kpiGridRelatorio {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@media (min-width: 901px) and (max-width: 1200px) {
+  .kpiGrid:not(.kpiGridRelatorio) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .kpi {
@@ -1228,6 +1238,22 @@
 }
 .metaKpiCabecalho > span:first-child { min-width: 0; }
 .metaKpiCabecalho > span:last-child { flex: 0 0 auto; }
+
+.atencaoKpi {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-color: #e8dbe7;
+}
+
+.kpi .atencaoKpiValor {
+  color: var(--primary-dark);
+}
+
+.kpi .atencaoKpiAtraso {
+  color: #a3324c;
+  font-weight: 800;
+}
 
 .metaHistoricoCard { min-width: 0; }
 .metaHistoricoConteudo { display: grid; gap: 11px; min-width: 0; }
