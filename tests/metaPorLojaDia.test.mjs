@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { calcularMetaPorLojaDia } from "../src/lib/metaPorLojaDia.mjs";
+import { calcularMetaPorLojaDia, calcularRitmoPorLojaDia } from "../src/lib/metaPorLojaDia.mjs";
 
 const jornadaAtiva = (nome, valor) => ({
   alvo: { nome, valor },
@@ -84,4 +84,28 @@ test("indicador não inventa percentual sem referência válida ou após a Megam
     ...parametros, metaAtual: null,
     jornada: { ...jornadaAtiva("Megameta", 150000), completa: true },
   }), null);
+});
+
+test("ritmo médio por loja usa a mesma unidade da meta ajustada", () => {
+  const metaPorLojaDia = calcularMetaPorLojaDia({
+    jornada: jornadaAtiva("Meta", 224500), vendido: 144485.15,
+    diasRestantes: 6, quantidadeLojas: 3,
+  });
+  const ritmo = calcularRitmoPorLojaDia({ mediaGeral: 5693.60, quantidadeLojas: 3, metaPorLojaDia });
+  assert.equal(metaPorLojaDia.toFixed(2), "4445.27");
+  assert.equal(ritmo.valor.toFixed(2), "1897.87");
+  assert.equal(ritmo.variacao, -57.3);
+});
+
+test("ritmo médio respeita o número de lojas, supera ou iguala a meta", () => {
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: 6000, quantidadeLojas: 2, metaPorLojaDia: 2000 }), { valor: 3000, variacao: 50 });
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: 4000, quantidadeLojas: 2, metaPorLojaDia: 2000 }), { valor: 2000, variacao: 0 });
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: 0, quantidadeLojas: 2, metaPorLojaDia: 2000 }), { valor: 0, variacao: -100 });
+});
+
+test("sem base, lojas ou meta ajustada não inventa média ou comparação", () => {
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: null, quantidadeLojas: 3, metaPorLojaDia: 1000 }), { valor: null, variacao: null });
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: 3000, quantidadeLojas: 0, metaPorLojaDia: 1000 }), { valor: null, variacao: null });
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: 3000, quantidadeLojas: 3, metaPorLojaDia: null }), { valor: 1000, variacao: null });
+  assert.deepEqual(calcularRitmoPorLojaDia({ mediaGeral: 3000, quantidadeLojas: 3, metaPorLojaDia: 0 }), { valor: 1000, variacao: null });
 });

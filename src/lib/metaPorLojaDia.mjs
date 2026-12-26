@@ -25,3 +25,19 @@ export function calcularVariacaoMetaPorLojaDia({ metaAtual, jornada, totalDias, 
   const metaFixaPorLojaDia = alvo / (dias * lojas);
   return Number((((metaAtual / metaFixaPorLojaDia) - 1) * 100).toFixed(1));
 }
+
+// A média geral soma os ritmos de todas as lojas e turnos encerrados.
+// Divide pelo mesmo universo de lojas usado na meta diária ajustada.
+export function calcularRitmoPorLojaDia({ mediaGeral, quantidadeLojas, metaPorLojaDia }) {
+  const lojas = Number(quantidadeLojas);
+  if (!Number.isFinite(mediaGeral) || !Number.isInteger(lojas) || lojas <= 0) {
+    return { valor: null, variacao: null };
+  }
+
+  const valor = mediaGeral / lojas;
+  const variacao = Number.isFinite(metaPorLojaDia) && metaPorLojaDia > 0
+    ? Number((((valor / metaPorLojaDia) - 1) * 100).toFixed(1))
+    : null;
+
+  return { valor, variacao: variacao === 0 ? 0 : variacao };
+}
