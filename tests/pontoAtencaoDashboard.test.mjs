@@ -10,7 +10,7 @@ test("ponto de atenção fica junto à média diária, recolhido inicialmente e 
   const fonte = await ler(dashboard);
   assert.match(fonte, /const \[pontoAtencaoAberto, setPontoAtencaoAberto\] = useState\(false\)/);
   assert.match(fonte, /setPontoAtencaoAberto\(false\); \}, \[mes\]\)/);
-  const media = fonte.indexOf("<span>Média diária</span>");
+  const media = fonte.indexOf("<span>Média diária por loja</span>");
   const resumo = fonte.indexOf("<span>Ponto de atenção</span>", media);
   const fimGrid = fonte.indexOf("{metaHistoricoAberto &&", media);
   const detalhes = fonte.indexOf("{(modoRelatorio || pontoAtencaoAberto) &&");
@@ -40,4 +40,17 @@ test("os quatro indicadores ficam em duas colunas em telas menores", async () =>
   assert.match(css, /\.kpiGridRelatorio\s*\{[^}]*repeat\(3, minmax\(0, 1fr\)\)/);
   assert.match(css, /@media \(max-width: 900px\)\s*\{\s*\.kpiGrid,\s*\.twoColumns\s*\{[^}]*repeat\(2, minmax\(0, 1fr\)\)/);
   assert.match(css, /\.kpi \.atencaoKpiAtraso\s*\{[^}]*color: #a3324c/);
+});
+
+test("card compara a média por loja com a meta ajustada, não com a meta fixa", async () => {
+  const fonte = await ler(dashboard);
+  assert.match(fonte, /calcularRitmoPorLojaDia\(\{\s*mediaGeral: media, quantidadeLojas: lojas\.length, metaPorLojaDia,/);
+  const inicio = fonte.indexOf("<span>Média diária por loja</span>");
+  const fim = fonte.indexOf("</article>", inicio);
+  const card = fonte.slice(inicio, fim);
+  assert.match(card, /dinheiro\.format\(dados\.ritmoPorLojaDia\.valor\)/);
+  assert.match(card, /dados\.ritmoPorLojaDia\.variacao !== null/);
+  assert.match(card, /do necessário/);
+  assert.match(card, /No ritmo necessário/);
+  assert.doesNotMatch(card, /dados\.media\b/);
 });
