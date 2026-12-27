@@ -12,6 +12,7 @@ import { classificarProjecao } from "@/lib/classificarProjecao.mjs";
 import { calcularProjecaoTurno, somarProjecoes } from "@/lib/projecaoTurnos.mjs";
 import { calcularMetaPorLojaDia, calcularVariacaoMetaPorLojaDia, calcularRitmoPorLojaDia } from "@/lib/metaPorLojaDia.mjs";
 import { calcularComparativoRitmoLoja } from "@/lib/comparativoRitmoLoja.mjs";
+import { alternarCardPainel } from "@/lib/accordionPainel.mjs";
 import { auditarHistoricoMetaLojaDia, gerarHistoricoMetaLojaDia } from "@/lib/historicoMetaLojaDia.mjs";
 import { encontrarPeriodoMaisAtrasado } from "@/lib/periodoMaisAtrasado.mjs";
 import ResumoPADashboard from "./ResumoPADashboard";
@@ -245,10 +246,12 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
   const [filtroLoja, setFiltroLoja] = useState("geral");
   const [filtroPeriodo, setFiltroPeriodo] = useState("todos");
   const [lojaAberta, setLojaAberta] = useState(null);
-  const [jornadaDetalhesAbertos, setJornadaDetalhesAbertos] = useState(false);
-  const [metaHistoricoAberto, setMetaHistoricoAberto] = useState(false);
-  const [pontoAtencaoAberto, setPontoAtencaoAberto] = useState(false);
-  const [ritmoLojasAberto, setRitmoLojasAberto] = useState(false);
+  const [cardAberto, setCardAberto] = useState(null);
+  const jornadaDetalhesAbertos = cardAberto === "jornada";
+  const metaHistoricoAberto = cardAberto === "meta";
+  const pontoAtencaoAberto = cardAberto === "atencao";
+  const ritmoLojasAberto = cardAberto === "ritmo";
+  const alternarCard = (card) => setCardAberto((atual) => alternarCardPainel(atual, card));
   const idJornadaDetalhes = useId();
   const idMetaHistorico = useId();
   const idPontoAtencao = useId();
@@ -433,8 +436,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
     };
   }, [mes, vendas, metas, lojas, historicoAnterior, horarios, minutosAtuais]);
 
-  useEffect(() => { setLojaAberta(null); setMetaHistoricoAberto(false); setPontoAtencaoAberto(false); }, [mes]);
-  useEffect(() => { setRitmoLojasAberto(false); }, [mes]);
+  useEffect(() => { setLojaAberta(null); setCardAberto(null); }, [mes]);
 
   const comparativoHistorico = useMemo(() => {
     const anos = [dados.ano - 2, dados.ano - 1, dados.ano];
@@ -510,7 +512,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
             title={jornadaDetalhesAbertos ? "Recolher detalhes das metas" : "Mostrar detalhes das metas"}
             aria-expanded={jornadaDetalhesAbertos}
             aria-controls={idJornadaDetalhes}
-            onClick={() => setJornadaDetalhesAbertos((aberto) => !aberto)}
+            onClick={() => alternarCard("jornada")}
           >
             <SinalExpandir aberto={jornadaDetalhesAbertos} />
           </button>
@@ -555,13 +557,13 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
           )}
         </article>
         {dados.mesPassado ? (
-          <button type="button" className={`${styles.kpi} ${styles.metaKpiBotao}`} onClick={() => setMetaHistoricoAberto((aberto) => !aberto)} aria-expanded={metaHistoricoAberto} aria-controls={metaHistoricoAberto ? idMetaHistorico : undefined} title={metaHistoricoAberto ? "Recolher histórico da meta diária" : "Abrir histórico da meta diária"}>
+          <button type="button" className={`${styles.kpi} ${styles.metaKpiBotao}`} onClick={() => alternarCard("meta")} aria-expanded={metaHistoricoAberto} aria-controls={metaHistoricoAberto ? idMetaHistorico : undefined} title={metaHistoricoAberto ? "Recolher histórico da meta diária" : "Abrir histórico da meta diária"}>
             <div className={styles.metaKpiCabecalho}><span>Fechamento</span><SinalExpandir aberto={metaHistoricoAberto} /></div>
             <strong>{dados.nivelFechado}</strong>
             <small>Mês encerrado</small>
           </button>
         ) : (
-          <button type="button" className={`${styles.kpi} ${styles.metaKpiBotao}`} onClick={() => setMetaHistoricoAberto((aberto) => !aberto)} aria-expanded={metaHistoricoAberto} aria-controls={metaHistoricoAberto ? idMetaHistorico : undefined} title={metaHistoricoAberto ? "Recolher histórico da meta diária" : "Abrir histórico da meta diária"}>
+          <button type="button" className={`${styles.kpi} ${styles.metaKpiBotao}`} onClick={() => alternarCard("meta")} aria-expanded={metaHistoricoAberto} aria-controls={metaHistoricoAberto ? idMetaHistorico : undefined} title={metaHistoricoAberto ? "Recolher histórico da meta diária" : "Abrir histórico da meta diária"}>
             <div className={styles.metaKpiCabecalho}><span>{dados.jornada.completa ? "Jornada concluída" : `${dados.jornada.alvo.nome} por loja/dia`}</span><SinalExpandir aberto={metaHistoricoAberto} /></div>
             <div className={styles.metaKpiLinha}>
               <div className={styles.metaKpiValor}>
@@ -607,7 +609,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
           </button>
         )}
         <button type="button" className={`${styles.kpi} ${styles.metaKpiBotao}`}
-          onClick={() => setRitmoLojasAberto((aberto) => !aberto)}
+          onClick={() => alternarCard("ritmo")}
           aria-expanded={ritmoLojasAberto}
           aria-controls={ritmoLojasAberto ? idRitmoLojas : undefined}
           title={ritmoLojasAberto ? "Recolher comparativo diário por loja" : "Abrir comparativo diário por loja"}>
@@ -632,7 +634,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
             aria-expanded={pontoAtencaoAberto}
             aria-controls={pontoAtencaoAberto ? idPontoAtencao : undefined}
             title={pontoAtencaoAberto ? "Recolher ponto de atenção" : "Abrir ponto de atenção"}
-            onClick={() => setPontoAtencaoAberto((aberto) => !aberto)}
+            onClick={() => alternarCard("atencao")}
           >
             <div className={styles.metaKpiCabecalho}>
               <span>Ponto de atenção</span>

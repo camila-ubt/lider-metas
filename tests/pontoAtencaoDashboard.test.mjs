@@ -8,8 +8,8 @@ const dashboard = "src/components/DashboardEstavelV2.js";
 
 test("ponto de atenção fica junto à média diária, recolhido inicialmente e ao mudar o mês", async () => {
   const fonte = await ler(dashboard);
-  assert.match(fonte, /const \[pontoAtencaoAberto, setPontoAtencaoAberto\] = useState\(false\)/);
-  assert.match(fonte, /setPontoAtencaoAberto\(false\); \}, \[mes\]\)/);
+  assert.match(fonte, /const pontoAtencaoAberto = cardAberto === "atencao"/);
+  assert.match(fonte, /setCardAberto\(null\); \}, \[mes\]\)/);
   const media = fonte.indexOf("<span>Média diária por loja</span>");
   const resumo = fonte.indexOf("<span>Ponto de atenção</span>", media);
   const fimGrid = fonte.indexOf("{metaHistoricoAberto &&", media);
@@ -19,7 +19,7 @@ test("ponto de atenção fica junto à média diária, recolhido inicialmente e 
   assert.match(fonte, /aria-expanded=\{pontoAtencaoAberto\}/);
   assert.match(fonte, /aria-controls=\{pontoAtencaoAberto \? idPontoAtencao : undefined\}/);
   assert.match(fonte, /<SinalExpandir aberto=\{pontoAtencaoAberto\} \/>/);
-  assert.match(fonte, /onClick=\{\(\) => setPontoAtencaoAberto\(\(aberto\) => !aberto\)\}/);
+  assert.match(fonte, /onClick=\{\(\) => alternarCard\("atencao"\)\}/);
 });
 
 test("resumo usa o mesmo alerta calculado e preserva os detalhes no relatório", async () => {

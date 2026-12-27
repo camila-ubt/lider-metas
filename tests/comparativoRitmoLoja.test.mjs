@@ -81,8 +81,8 @@ test("integra previsão sazonal real: aumento de fim de dezembro não altera mé
 
 test("o comparativo fica recolhido, usa os dados de cada loja e mantém o indicador geral", async () => {
   const fonte = await readFile(new URL("../src/components/DashboardEstavelV2.js", import.meta.url), "utf8");
-  assert.match(fonte, /const \[ritmoLojasAberto, setRitmoLojasAberto\] = useState\(false\)/);
-  assert.match(fonte, /setRitmoLojasAberto\(false\); \}, \[mes\]\)/);
+  assert.match(fonte, /const ritmoLojasAberto = cardAberto === "ritmo"/);
+  assert.match(fonte, /setCardAberto\(null\); \}, \[mes\]\)/);
   assert.match(fonte, /aria-expanded=\{ritmoLojasAberto\}/);
   assert.match(fonte, /<SinalExpandir aberto=\{ritmoLojasAberto\}/);
   assert.match(fonte, /calcularComparativoRitmoLoja\(\{\s*jornada: jornadaLoja, vendido: loja.vendido/);
