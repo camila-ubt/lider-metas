@@ -88,6 +88,7 @@ test("o comparativo fica recolhido, usa os dados de cada loja e mantém o indica
   assert.match(fonte, /calcularComparativoRitmoLoja\(\{\s*jornada: jornadaLoja, vendido: loja.vendido/);
   assert.match(fonte, /\{ritmoLojasAberto && \(/);
   assert.match(fonte, /dados\.lojasDetalhadas\.map/);
-  assert.match(fonte, /Tendência de Réveillon/);
+  assert.match(fonte, /Previsão sazonal de vendas ·/);
+  assert.doesNotMatch(fonte, /Tendência de Réveillon|Tendência para o restante do mês/);
   assert.match(fonte, /dinheiro\.format\(dados\.ritmoPorLojaDia\.valor\)/);
 });

@@ -658,7 +658,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
           </div>
           {dados.mesAtual && dados.diasRestantes > 0 && (
             <p className={styles.ritmoLojasNota}>
-              {dados.numeroMes === 12 && dados.diaCorte >= 25 ? "Tendência de Réveillon" : "Tendência para o restante do mês"} · {dados.diasRestantes} {dados.diasRestantes === 1 ? "dia restante" : "dias restantes"}
+              Previsão sazonal de vendas · {dados.diasRestantes} {dados.diasRestantes === 1 ? "dia restante" : "dias restantes"}
               {carregandoHistorico ? " · Carregando histórico…" : ""}
             </p>
           )}
