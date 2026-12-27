@@ -1318,3 +1318,44 @@
   .metaHistoricoGrafico { height: 225px; }
   .metaHistoricoValores strong { font-size: 15px; }
 }
+
+/* Comparativo de ritmo diário por loja: mesmo padrão visual do painel. */
+.ritmoLojasCard { min-width: 0; display: grid; gap: 14px; }
+.ritmoLojasNota {
+  margin: 0;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ritmoLojasGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.ritmoLoja {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #ece4f3;
+  border-radius: 16px;
+  background: #faf8fc;
+}
+.ritmoLojaTopo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 5px 10px; }
+.ritmoLojaTopo strong { font-size: 14px; }
+.ritmoLojaTopo small, .ritmoLojaPrevisao small { font-size: 11px; font-weight: 700; line-height: 1.4; }
+.ritmoLojaTrilho { height: 8px; overflow: hidden; border-radius: 999px; background: #e9e3ef; }
+.ritmoLojaTrilho span { display: block; height: 100%; border-radius: inherit; }
+.ritmoBarraAbaixo { background: #a3324c; }
+.ritmoBarraAcima { background: #5ba875; }
+.ritmoLojaValores { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+.ritmoLojaValores > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.ritmoLojaValores span { color: var(--muted); font-size: 11px; min-width: 0; }
+.ritmoLojaValores b { font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+.ritmoLojaPrevisao { display: grid; gap: 4px; border-top: 1px solid #ece4f3; padding-top: 9px; color: var(--muted); }
+.ritmoAbaixo { color: #a3324c; }
+.ritmoAcima { color: #2c7243; }
+@media (max-width: 1050px) {
+  .ritmoLojasGrid { grid-template-columns: minmax(0, 1fr); }
+}

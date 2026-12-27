@@ -11,6 +11,7 @@ import { contextoDoMes } from "@/lib/contextoMes";
 import { classificarProjecao } from "@/lib/classificarProjecao.mjs";
 import { calcularProjecaoTurno, somarProjecoes } from "@/lib/projecaoTurnos.mjs";
 import { calcularMetaPorLojaDia, calcularVariacaoMetaPorLojaDia, calcularRitmoPorLojaDia } from "@/lib/metaPorLojaDia.mjs";
+import { calcularComparativoRitmoLoja } from "@/lib/comparativoRitmoLoja.mjs";
 import { auditarHistoricoMetaLojaDia, gerarHistoricoMetaLojaDia } from "@/lib/historicoMetaLojaDia.mjs";
 import { encontrarPeriodoMaisAtrasado } from "@/lib/periodoMaisAtrasado.mjs";
 import ResumoPADashboard from "./ResumoPADashboard";
@@ -247,9 +248,11 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
   const [jornadaDetalhesAbertos, setJornadaDetalhesAbertos] = useState(false);
   const [metaHistoricoAberto, setMetaHistoricoAberto] = useState(false);
   const [pontoAtencaoAberto, setPontoAtencaoAberto] = useState(false);
+  const [ritmoLojasAberto, setRitmoLojasAberto] = useState(false);
   const idJornadaDetalhes = useId();
   const idMetaHistorico = useId();
   const idPontoAtencao = useId();
+  const idRitmoLojas = useId();
 
   useEffect(() => {
     let cancelado = false;
@@ -390,13 +393,22 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
     });
 
     const lojasDetalhadas = [...porLoja.values()].map((loja) => {
-      const projecaoManha = projetarTurno("manha", loja.id).valor;
-      const projecaoNoite = projetarTurno("noite", loja.id).valor;
+      const previsaoLojaManha = projetarTurno("manha", loja.id);
+      const previsaoLojaNoite = projetarTurno("noite", loja.id);
+      const projecaoManha = previsaoLojaManha.valor;
+      const projecaoNoite = previsaoLojaNoite.valor;
+      const jornadaLoja = calcularJornada(loja.vendido, loja.meta);
+      const comparativoRitmo = calcularComparativoRitmoLoja({
+        jornada: jornadaLoja, vendido: loja.vendido,
+        diasRestantes: diasRestantesGeral, mesAtual,
+        previsaoManha: previsaoLojaManha, previsaoNoite: previsaoLojaNoite,
+      });
       return {
         ...loja,
         percentual: porcentagem(loja.vendido, loja.meta),
         projecao: somarProjecoes(projecaoManha, projecaoNoite),
-        jornada: calcularJornada(loja.vendido, loja.meta),
+        jornada: jornadaLoja,
+        comparativoRitmo,
         diasRestantes: diasRestantesGeral,
         periodos: [
           criarPeriodo("Manhã", loja.manha, loja.metaManha, diasRestantesManha, projecaoManha),
@@ -422,6 +434,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
   }, [mes, vendas, metas, lojas, historicoAnterior, horarios, minutosAtuais]);
 
   useEffect(() => { setLojaAberta(null); setMetaHistoricoAberto(false); setPontoAtencaoAberto(false); }, [mes]);
+  useEffect(() => { setRitmoLojasAberto(false); }, [mes]);
 
   const comparativoHistorico = useMemo(() => {
     const anos = [dados.ano - 2, dados.ano - 1, dados.ano];
@@ -593,8 +606,14 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
             </div>
           </button>
         )}
-        <article className={styles.kpi} title="Média dos turnos encerrados com lançamento, por loja">
-          <span>Média diária por loja</span>
+        <button type="button" className={`${styles.kpi} ${styles.metaKpiBotao}`}
+          onClick={() => setRitmoLojasAberto((aberto) => !aberto)}
+          aria-expanded={ritmoLojasAberto}
+          aria-controls={ritmoLojasAberto ? idRitmoLojas : undefined}
+          title={ritmoLojasAberto ? "Recolher comparativo diário por loja" : "Abrir comparativo diário por loja"}>
+          <div className={styles.metaKpiCabecalho}>
+            <span>Média diária por loja</span><SinalExpandir aberto={ritmoLojasAberto} />
+          </div>
           <strong>{dados.ritmoPorLojaDia.valor === null ? "—" : dinheiro.format(dados.ritmoPorLojaDia.valor)}</strong>
           {dados.ritmoPorLojaDia.variacao !== null ? (
             <small className={dados.ritmoPorLojaDia.variacao < 0 ? styles.projecaoAbaixo : styles.projecaoAcima}>
@@ -605,7 +624,7 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
           ) : (
             <small>{dados.ritmoPorLojaDia.valor === null ? "Aguardando lançamentos" : `${dados.diasLancados} dias com lançamento`}</small>
           )}
-        </article>
+        </button>
         {!modoRelatorio && (
           <button
             type="button"
@@ -627,6 +646,73 @@ export default function DashboardEstavelV2({ mes, vendas, metas, lojas, modoRela
       {metaHistoricoAberto && (
         <article id={idMetaHistorico} className={`${styles.card} ${styles.metaHistoricoCard}`}>
           <HistoricoMetaLojaDia historico={dados.historicoMetaLojaDia} auditoria={dados.auditoriaMetaLojaDia} mes={mes} mesAtual={dados.mesAtual} />
+        </article>
+      )}
+
+      {ritmoLojasAberto && (
+        <article id={idRitmoLojas} className={`${styles.card} ${styles.ritmoLojasCard}`} aria-label="Comparativo diário por loja">
+          <div className={styles.sectionHeader}>
+            <h2>Desempenho individual</h2>
+          </div>
+          {dados.mesAtual && dados.diasRestantes > 0 && (
+            <p className={styles.ritmoLojasNota}>
+              {dados.numeroMes === 12 && dados.diaCorte >= 25 ? "Tendência de Réveillon" : "Tendência para o restante do mês"} · {dados.diasRestantes} {dados.diasRestantes === 1 ? "dia restante" : "dias restantes"}
+              {carregandoHistorico ? " · Carregando histórico…" : ""}
+            </p>
+          )}
+          <div className={styles.ritmoLojasGrid}>
+            {dados.lojasDetalhadas.map((loja) => {
+              const ritmo = loja.comparativoRitmo;
+              const cor = (variacao) => variacao === null ? "" : variacao < 0 ? styles.ritmoAbaixo : styles.ritmoAcima;
+              const variacaoTexto = (variacao) => variacao === 0 ? "No ritmo necessário" :
+                `${textoPercentual(Math.abs(variacao))} ${variacao < 0 ? "abaixo" : "acima"} do necessário`;
+              const valor = (numero) => numero === null ? "—" : dinheiro.format(numero);
+              return (
+                <section className={styles.ritmoLoja} key={loja.id}>
+                  <div className={styles.ritmoLojaTopo}>
+                    <strong>{loja.nome}</strong>
+                    {ritmo.variacao !== null ? (
+                      <small className={cor(ritmo.variacao)}>{variacaoTexto(ritmo.variacao)}</small>
+                    ) : loja.jornada.completa ? <small className={styles.ritmoAcima}>Megameta batida</small> : null}
+                  </div>
+                  {ritmo.realizado !== null && ritmo.necessario > 0 && (
+                    <div className={styles.ritmoLojaTrilho} aria-hidden="true">
+                      <span className={ritmo.variacao < 0 ? styles.ritmoBarraAbaixo : styles.ritmoBarraAcima}
+                        style={{ width: `${Math.min(100, Math.max(0, ritmo.realizado / ritmo.necessario * 100))}%` }} />
+                    </div>
+                  )}
+                  <div className={styles.ritmoLojaValores}>
+                    <div><span>Média vendida/dia</span><b>{valor(ritmo.realizado)}</b></div>
+                    <div><span>{loja.jornada.semMeta ? "Meta não cadastrada" : loja.jornada.completa ? "Meta alcançada" : `${loja.jornada.alvo.nome} necessária/dia`}</span><b>{valor(ritmo.necessario)}</b></div>
+                    {dados.mesAtual && dados.diasRestantes > 0 && (
+                      <div><span>Prevista/dia restante</span><b>{valor(ritmo.previsto)}</b></div>
+                    )}
+                  </div>
+                  {dados.mesAtual && dados.diasRestantes > 0 && (
+                    <div className={styles.ritmoLojaPrevisao}>
+                      {ritmo.pendentes > 0 ? (
+                        <small>{ritmo.pendentes} {ritmo.pendentes === 1 ? "lançamento pendente" : "lançamentos pendentes"} · previsão diária indisponível</small>
+                      ) : ritmo.previsto === null ? (
+                        <small>Aguardando base de vendas</small>
+                      ) : (
+                        <>
+                          <small>{carregandoHistorico ? "Histórico em carregamento" : ritmo.turnosSazonais === 2 ? "Ajuste sazonal nos dois turnos" : ritmo.turnosSazonais === 1 ? "Ajuste sazonal em um turno" : "Somente ritmo atual (sem ajuste sazonal)"}</small>
+                          {ritmo.variacaoPrevista !== null && (
+                            <small className={cor(ritmo.variacaoPrevista)}>
+                              {ritmo.variacaoPrevista >= 0 ? "Previsão cobre a meta necessária" : `Previsão ${variacaoTexto(ritmo.variacaoPrevista)}`}
+                            </small>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                </section>
+              );
+            })}
+          </div>
+          {dados.mesAtual && dados.diasRestantes > 0 && (
+            <small className={styles.ritmoLojasNota}>A previsão usa o saldo estimado de vendas por loja e turno, com ajuste sazonal dos mesmos meses dos dois anos anteriores quando há base completa. Não altera as vendas realizadas nem é garantia de resultado.</small>
+          )}
         </article>
       )}
 

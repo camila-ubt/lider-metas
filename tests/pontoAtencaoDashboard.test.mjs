@@ -46,7 +46,7 @@ test("card compara a média por loja com a meta ajustada, não com a meta fixa",
   const fonte = await ler(dashboard);
   assert.match(fonte, /calcularRitmoPorLojaDia\(\{\s*mediaGeral: media, quantidadeLojas: lojas\.length, metaPorLojaDia,/);
   const inicio = fonte.indexOf("<span>Média diária por loja</span>");
-  const fim = fonte.indexOf("</article>", inicio);
+  const fim = fonte.indexOf("</button>", inicio);
   const card = fonte.slice(inicio, fim);
   assert.match(card, /dinheiro\.format\(dados\.ritmoPorLojaDia\.valor\)/);
   assert.match(card, /dados\.ritmoPorLojaDia\.variacao !== null/);
